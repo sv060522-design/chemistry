@@ -68,12 +68,25 @@ export function CourseIndex() {
   </>;
 }
 
-const diagrams: Record<string,{label:string; nodes:string[]}> = {
-  basics:{label:"Модель воды в разных состояниях",nodes:["H₂O · лёд","H₂O · жидкость","H₂O · пар"]},
-  language:{label:"Как прочитать формулу Ca(OH)₂",nodes:["1 × Ca","2 × O","2 × H"]},
-  calculations:{label:"Путь для расчётов по уравнению",nodes:["m / M → n","n · ν₂ / ν₁","n₂ · M₂ → m₂"]},
-  inorganic:{label:"Модель образования осадка",nodes:["Ca²⁺","CO₃²⁻","CaCO₃ ↓"]},
-  advanced:{label:"Путь к разгадке состава",nodes:["Данные","Ограничения","Подстановка"]},
+const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}> = {
+  start:{label:"Состояния воды",nodes:["H₂O · лёд","H₂O · жидкость","H₂O · пар"]},
+  atoms:{label:"Из чего состоит атом",nodes:["Ядро: p⁺ и n⁰","Электронная оболочка: e⁻"],separator:"+"},
+  periodic:{label:"Элементы группы 2 сверху вниз",nodes:["Be · Z = 4","Mg · Z = 12","Ca · Z = 20"]},
+  valency:{label:"Связи и степень окисления кислорода в воде",nodes:["H—O—H","Две связи: II","Условный заряд: −2"]},
+  formulas:{label:"Атомы в одной формульной единице Ca(OH)₂",nodes:["1 × Ca","2 × O","2 × H"],separator:"+"},
+  mass:{label:"От атомных масс к формульной массе",nodes:["CO₂","12 + 2 × 16","44"]},
+  mole:{label:"Переход от массы к числу частиц",nodes:["36 г H₂O","2 моль H₂O","≈ 1,204 × 10²⁴ молекул"]},
+  equations:{label:"Сохранение атомов в реакции магния",nodes:["2Mg + O₂","2MgO"]},
+  stoich:{label:"Путь для расчёта массы продукта",nodes:["m₁ / M₁ → n₁","n₁ × ν₂ / ν₁ → n₂","n₂ × M₂ → m₂"]},
+  solutions:{label:"Состав 200 г 15%-го раствора",nodes:["30 г соли + 170 г воды","200 г раствора"]},
+  classes:{label:"Кальций и карбонат в растворе",nodes:["Ca²⁺ + CO₃²⁻","CaCO₃ ↓"]},
+  redox:{label:"Два электрона переходят от цинка к иону меди",nodes:["Zn отдаёт 2e⁻","Cu²⁺ принимает 2e⁻"]},
+  "s-elements":{label:"Заряды карбонатов группы 1 и группы 2",nodes:["2Na⁺ + CO₃²⁻ → Na₂CO₃","Ca²⁺ + CO₃²⁻ → CaCO₃"],separator:"·"},
+  "carbon-silicon":{label:"Мостиковый кислород в сетке кварца",nodes:["Si","O","Si"],separator:"—"},
+  nitrogen:{label:"Присоединение протона аммиаком",nodes:["NH₃ + H⁺","NH₄⁺"]},
+  transition:{label:"Формальный состав по степеням окисления в Fe₃O₄",nodes:["1 × Fe(II)","2 × Fe(III)","4 × O(−II)"],separator:"+"},
+  identification:{label:"От массовой доли к символу элемента",nodes:["ω(O) = 40%","Aᵣ(M) = 24","Mg"]},
+  gases:{label:"Единицы для уравнения состояния",nodes:["27 °C","300,15 К","pV / RT → моль"]},
 };
 const lessonLinks: Record<string,string> = {start:"demo",atoms:"table",periodic:"table",formulas:"formula",equations:"reaction",mass:"calculator",mole:"calculator",stoich:"calculator",solutions:"demo",redox:"reaction",gases:"calculator"};
 export function LessonPage({id}:{id:string}) {
@@ -82,7 +95,7 @@ export function LessonPage({id}:{id:string}) {
   const meta = moduleMeta[lesson.module];
   const done = current.progress.read.includes(id);
   const next = lessons[lessons.findIndex(item => item.id===id)+1];
-  const art = diagrams[lesson.module];
+  const art = diagrams[lesson.id];
   return <div className="reading">
     <nav className="breadcrumb"><Link href="/course">Курс</Link><ChevronRight size={14}/><Link href={`/course#${lesson.module}`}>{meta.title}</Link></nav>
     <PageIntro title={lesson.title} description={lesson.intro} icon={BookOpen}/>
@@ -90,7 +103,7 @@ export function LessonPage({id}:{id:string}) {
     <div className="lesson-body panel">
       {lesson.blocks.map(([title,text])=><section key={title}><h2>{title}</h2><p>{text}</p></section>)}
       <div className="formula-banner"><Atom size={22}/><span>{lesson.rule}</span></div>
-      <figure className="diagram"><figcaption>{art.label}</figcaption><div>{art.nodes.map((label,index)=><span key={label}><b>{label}</b>{index < art.nodes.length-1 && <i aria-hidden="true">→</i>}</span>)}</div></figure>
+      {art && <figure className="diagram"><figcaption>{art.label}</figcaption><div>{art.nodes.map((label,index)=><span key={label}><b>{label}</b>{index < art.nodes.length-1 && <i aria-hidden="true">{art.separator ?? "→"}</i>}</span>)}</div></figure>}
       <div className="table-scroll"><table><thead><tr>{lesson.table[0].map(item=><th key={item}>{item}</th>)}</tr></thead><tbody>{lesson.table.slice(1).map(row=><tr key={row[0]}>{row.map((item,index)=><td key={index}>{item}</td>)}</tr>)}</tbody></table></div>
       <section className="example"><h2>Разбор примера</h2><p><strong>{lesson.example.question}</strong></p><ol>{lesson.example.steps.map(step=><li key={step}>{step}</li>)}</ol></section>
       <div className="mistake"><Lightbulb size={20}/><div><strong>Частая ошибка</strong><p>{lesson.mistake}</p></div></div>

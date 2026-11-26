@@ -2,7 +2,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { z } from "zod";
 import { assignmentSchema, progressSchema } from "../../../src/lib/progress";
 import { exerciseById } from "../../../src/content/tasks";
-import { checkAnswers } from "../../../src/lib/answers";
+import { checkAnswer, checkAnswers, customAnswerField } from "../../../src/lib/answers";
 
 export const runtime = "nodejs";
 const key = z.string().regex(/^[a-f0-9]{48}$/);
@@ -101,6 +101,9 @@ export async function POST(request: Request) {
     }
     if (data.action === "assign") {
       if (!data.assignment.builtIn.every(id => exerciseById.has(id))) return Response.json({error:"Одно из заданий недоступно."},{status:400});
+      if (data.assignment.custom.some(problem => checkAnswer(customAnswerField(problem),{value:problem.answer}) !== "correct")) {
+        return Response.json({error:"Проверь формат правильного ответа в собственных заданиях."},{status:400});
+      }
       const code = token(12);
       if (!await database("assignment-create",data.assignment,hash(data.key),code)) return denied();
       return response({code});
@@ -112,7 +115,7 @@ export async function POST(request: Request) {
       ...assignment.builtIn.map(id => exerciseById.get(id)!).filter(Boolean),
       ...assignment.custom.map((entry,index) => ({
         id:`custom-${index}`,title:entry.title,prompt:entry.prompt,
-        fields:[{label:"Ответ",expected:[entry.answer],kind:"words" as const}],hints:[entry.hint],solutions:[entry.solution],error:"",
+        fields:[customAnswerField(entry)],hints:[entry.hint],solutions:[entry.solution],error:"",
       })),
     ];
     if (data.action === "open") return response({assignment:{title:assignment.title,problems:problems.map(problem => ({

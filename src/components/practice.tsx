@@ -25,6 +25,7 @@ const modeText:Record<Mode,string> = {
   random:"Сгенерируй вариант до пяти задач из выбранной темы или всего банка.",
   errors:"Здесь собраны задачи, в которых последняя попытка была с ошибкой.",
 };
+const formatAnswer = new Intl.NumberFormat("ru-RU",{maximumFractionDigits:5,useGrouping:false});
 const fieldStatus = {correct:"Верно",wrong:"Проверь значение",unit:"Проверь размерность",empty:"Заполни поле"};
 
 export function FieldInput({field,value,onChange,feedback,id,disabled}:{
@@ -51,7 +52,7 @@ function ExerciseSource({exercise}:{exercise:Exercise}) {
 }
 function Solution({exercise}:{exercise:Exercise}) {
   return <div className="solution"><h3>Пошаговое решение</h3><ol>{exercise.solutions.map(step=><li key={step}>{step}</li>)}</ol>
-    <div className="solution-answer"><strong>Ответ</strong> {exercise.fields.map(field=>`${field.label}: ${field.expected.map(answer=>field.unit !== undefined ? answer.replace(".",",") : pretty(answer)).join(" / ")}${field.unit ? " " + field.unit : ""}`).join(" · ")}</div>
+    <div className="solution-answer"><strong>Ответ</strong> {exercise.fields.map(field=>`${field.label}: ${field.expected.map(answer=>field.unit !== undefined ? formatAnswer.format(Number(answer)) : pretty(answer)).join(" / ")}${field.unit ? " " + field.unit : ""}`).join(" · ")}</div>
     <div className="mistake"><Lightbulb size={19}/><div><strong>Частая ошибка</strong><p>{exercise.error}</p></div></div>
   </div>;
 }

@@ -1,4 +1,5 @@
 import type { AnswerField } from "../content/tasks";
+import type { CustomProblem } from "./progress";
 import { balanceEquation, checkEquation, equation, parseFormula } from "./chemistry";
 
 export type AnswerInput = { value: string; unit?: string };
@@ -52,4 +53,8 @@ export function checkAnswer(field: AnswerField, input?: AnswerInput): Result {
 
 export function checkAnswers(fields: AnswerField[], values: AnswerInput[]) {
   return fields.map((field,index) => checkAnswer(field, values[index]));
+}
+
+export function customAnswerField(problem: CustomProblem): AnswerField {
+  return {label:"Ответ",expected:[problem.answer],kind:problem.kind};
 }

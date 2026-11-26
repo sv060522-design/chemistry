@@ -21,6 +21,7 @@ export const customSchema = z.object({
   title:z.string().trim().min(1).max(100),
   prompt:z.string().trim().min(1).max(1200),
   answer:z.string().trim().min(1).max(160),
+  kind:z.enum(["words","formula","equation"]).default("words"),
   hint:z.string().trim().max(260),
   solution:z.string().trim().min(1).max(1400),
 });

@@ -5,7 +5,7 @@ import { Award, BookOpen, CheckCircle2, Download, GraduationCap, KeyRound, Shiel
 import { useEffect, useState, type ChangeEvent } from "react";
 import { lessons } from "../content/lessons";
 import { exercises } from "../content/tasks";
-import type { AnswerInput } from "../lib/answers";
+import { checkAnswer, customAnswerField, type AnswerInput } from "../lib/answers";
 import { assignmentSchema, customSchema, newProgress, progressSchema, type CustomProblem, type SharedAssignment, type TeacherList } from "../lib/progress";
 import { useProgress } from "./progress-context";
 import { FieldInput } from "./practice";
@@ -98,7 +98,7 @@ export function ProfilePage() {
   </>;
 }
 
-const emptyProblem:CustomProblem={title:"",prompt:"",answer:"",hint:"",solution:""};
+const emptyProblem:CustomProblem={title:"",prompt:"",answer:"",kind:"words",hint:"",solution:""};
 const teacherKeyName="chemistry.school.teacher.v1";
 export function TeacherPage() {
   const [secret,setSecret]=useState("");
@@ -131,6 +131,7 @@ export function TeacherPage() {
   function addProblem(){
     const parsed=customSchema.safeParse(draft);
     if(!parsed.success)return setStatus("Заполни название, условие, ответ и решение в пределах указанных длин.");
+    if(checkAnswer(customAnswerField(parsed.data),{value:parsed.data.answer})!=="correct")return setStatus("Проверь запись формулы или минимальные коэффициенты уравнения.");
     if(custom.length>=10)return setStatus("В одном варианте можно добавить до 10 собственных заданий.");
     setCustom([...custom,parsed.data]);setDraft(emptyProblem);setStatus("Собственное задание добавлено в черновик.");
   }
@@ -165,10 +166,11 @@ export function TeacherPage() {
             {custom.map((problem,index)=><li key={index}>{problem.title}<button aria-label={`Убрать задачу ${problem.title}`} className="text-link" onClick={()=>setCustom(custom.filter((_,offset)=>offset!==index))}>Убрать</button></li>)}</ul>
           <button className="button primary" disabled={busy||!title.trim()||!builtIn.length&&!custom.length} onClick={create}>Создать вариант</button>
         </section>
-        <section className="panel form-panel"><h2>Своя задача</h2><p>При проверке игнорируются регистр и пробелы. Укажи однозначный короткий ответ и шаги решения.</p>
+        <section className="panel form-panel"><h2>Своя задача</h2><p>Тип ответа определяет проверку. Для формул важен регистр символов, для уравнений — минимальные коэффициенты.</p>
           <form onSubmit={event=>{event.preventDefault();addProblem();}}>
           <label>Название задачи<input maxLength={100} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
           <label>Условие<textarea maxLength={1200} value={draft.prompt} onChange={event=>setDraft({...draft,prompt:event.target.value})}/></label>
+          <label>Тип ответа<select value={draft.kind} onChange={event=>setDraft({...draft,kind:event.target.value as CustomProblem["kind"]})}><option value="words">Короткий текст</option><option value="formula">Химическая формула</option><option value="equation">Химическое уравнение</option></select></label>
           <label>Верный ответ<input maxLength={160} value={draft.answer} onChange={event=>setDraft({...draft,answer:event.target.value})}/></label>
           <label>Решение<textarea maxLength={1400} value={draft.solution} onChange={event=>setDraft({...draft,solution:event.target.value})}/></label>
           <button className="button outline">Добавить свою задачу</button></form>

@@ -3,7 +3,7 @@ import test from "node:test";
 import { elements } from "../src/content/elements";
 import { lessons, lessonById } from "../src/content/lessons";
 import { archives, exercises } from "../src/content/tasks";
-import { checkAnswer, checkAnswers } from "../src/lib/answers";
+import { checkAnswer, checkAnswers, customAnswerField } from "../src/lib/answers";
 import { balanceEquation, checkEquation, ionicFormula, molarMass, parseFormula } from "../src/lib/chemistry";
 import { newProgress, progressSchema, recordAttempt } from "../src/lib/progress";
 
@@ -20,10 +20,10 @@ test("formula parsing understands grouping, hydrates and ion notation", () => {
   assert.deepEqual(parseFormula("[Fe(CN)6]⁴⁻"),{atoms:{Fe:1,C:6,N:6},charge:-4});
   assert.deepEqual(parseFormula(" e^- "),{atoms:{},charge:-1});
   assert.deepEqual(parseFormula("SO4^2−"),{atoms:{S:1,O:4},charge:-2});
-  assert.deepEqual(parseFormula("Na^(aq)".replace("^","^+") ),{atoms:{Na:1},charge:1});
+  assert.deepEqual(parseFormula("Na^+(aq)"),{atoms:{Na:1},charge:1});
 });
 test("malformed formulas are rejected", () => {
-  for(const raw of ["", "co2","H0","2H2O","Ca(OH2","H()","H2O.","Xx2","Na[Cl)","Na^0+","Ca(OH)0001","H2O+","Н2О"]) assert.throws(()=>parseFormula(raw),undefined as never,raw);
+  for(const raw of ["", "co2","H0","2H2O","Ca(OH2","H()","H2O.","Xx2","Na[Cl)","Na^0+","Ca(OH)0001","H2O+","Н2О"]) assert.throws(()=>parseFormula(raw),Error,raw);
 });
 test("molar masses use a documented school or standard approximation", () => {
   assert.equal(molarMass("Al2(SO4)3"),342);
@@ -106,4 +106,10 @@ test("progress updates keep profiles independent and validate imports", () => {
   assert.deepEqual(result.attempts.ice,{count:2,right:true});
   assert.ok(progressSchema.safeParse(result).success);
   assert.equal(progressSchema.safeParse({...result,grades:[{date:"2026-11-26T00:00:00Z",correct:6,total:5}]}).success,false);
+});
+
+test("teacher formulas preserve element case", () => {
+  const field=customAnswerField({title:"Газ",prompt:"Введи формулу.",answer:"CO",kind:"formula",hint:"",solution:"CO"});
+  assert.equal(checkAnswer(field,{value:"CO"}),"correct");
+  assert.equal(checkAnswer(field,{value:"Co"}),"wrong");
 });
