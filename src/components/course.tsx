@@ -1,0 +1,116 @@
+"use client";
+
+import Link from "next/link";
+import Image from "next/image";
+import { Atom, BookOpen, Check, CheckCircle2, ChevronRight, Clock3, FlaskConical, Lightbulb, Target, Trophy } from "lucide-react";
+import { lessonById, lessons, modules, type Lesson } from "../content/lessons";
+import { archives, exercises } from "../content/tasks";
+import { useProgress } from "./progress-context";
+import { LessonCard, PageIntro, SourceNotice, moduleMeta, toolCatalog } from "./ui";
+
+export function Overview() {
+  const {current} = useProgress();
+  const {read,attempts} = current.progress;
+  const next = lessons.find(lesson => !read.includes(lesson.id)) ?? lessons[0];
+  const solved = Object.values(attempts).filter(result => result.right).length;
+  return <>
+    <section className="hero">
+      <Image src="/methane.webp" alt="" fill priority sizes="(max-width: 700px) 100vw, 1100px" className="hero-image" unoptimized/>
+      <div className="hero-gradient"/>
+      <div className="hero-copy"><span className="hero-label"><FlaskConical size={15}/> ХИМИЯ ДЛЯ 6–9 КЛАССОВ</span>
+        <h1>Химия становится<br/> <em>понятной.</em></h1>
+        <p>От первых атомов до задач муниципального этапа. Изучай теорию, пробуй в лаборатории и решай в своём темпе.</p>
+        <div className="actions hero-actions"><Link className="button white" href={`/course/${next.id}`}><BookOpen size={18}/>{read.length ? "Продолжить курс" : "Начать обучение"}</Link><Link className="button hero-secondary" href="/practice"><Target size={18}/> К задачам</Link></div>
+      </div>
+      <span className="hero-caption"><strong>CH₄</strong><span>Молекула метана</span></span>
+    </section>
+    <section className="overview-stats panel" aria-label="Курс и прогресс">
+      <div><span className="icon-tile violet"><BookOpen size={22}/></span><section><strong>{read.length} <small>из {lessons.length}</small></strong><span>Уроков завершено</span></section></div>
+      <div><span className="icon-tile green"><CheckCircle2 size={22}/></span><section><strong>{solved} <small>из {exercises.length}</small></strong><span>Задач решено</span></section></div>
+      <div><span className="icon-tile orange"><Trophy size={22}/></span><section><strong>{exercises.filter(item=>item.source).length}</strong><span>Примеров из муниципального этапа</span></section></div>
+    </section>
+    <div className="overview-columns">
+      <section>
+        <div className="section-heading"><div><h2>Твой маршрут</h2><p>Последовательно, от простого к сложному</p></div><Link className="text-link" href="/course">Весь курс</Link></div>
+        <div className="roadmap panel">
+          {modules.map((module,index)=>{
+            const list = lessons.filter(lesson => lesson.module === module.id);
+            const count = list.filter(lesson => read.includes(lesson.id)).length;
+            return <Link key={module.id} prefetch={false} href={`/course#${module.id}`} className="roadmap-row">
+              <span className={`roadmap-index ${module.color}`}>{String(index+1).padStart(2,"0")}</span>
+              <span className="roadmap-name"><strong>{module.title}</strong><small>{module.subtitle}</small></span>
+              <span className="roadmap-count">{count ? `${count}/${list.length}` : `${list.length} ${list.length < 5 ? "урока" : "уроков"}`}</span><ChevronRight size={17}/>
+            </Link>;
+          })}
+        </div>
+      </section>
+      <section>
+        <div className="section-heading"><div><h2>Лаборатория</h2><p>Инструменты для практики</p></div></div>
+        <div className="overview-tools">
+          {toolCatalog.slice(0,3).map(({id,title,description,icon:Icon,color})=><Link className="panel tool-row" key={id} href={`/lab/${id}`}><span className={`icon-tile ${color}`}><Icon size={21}/></span><span><strong>{title}</strong><small>{description}</small></span><ChevronRight size={17}/></Link>)}
+          <Link className="text-link" href="/lab">Все инструменты</Link>
+        </div>
+      </section>
+    </div>
+    <section className="olymp-callout panel"><span className="icon-tile orange"><Trophy size={24}/></span><div><h2>Подготовка к муниципальному этапу</h2><p>Москва и Московская область, 2025/26. Решай по шагам, затем сравни с разбором.</p></div><Link className="button outline" href="/olympiad">К олимпиадным задачам</Link></section>
+  </>;
+}
+
+export function CourseIndex() {
+  const {current} = useProgress();
+  return <>
+    <PageIntro title="Курс химии" description="Начни с частиц и строения вещества, а затем переходи к формулам, реакциям и олимпиадным методам." icon={BookOpen}/>
+    <nav className="tabs module-tabs" aria-label="Модули курса">{modules.map(module => <a href={`#${module.id}`} key={module.id}>{module.title}</a>)}</nav>
+    {modules.map(module => <section className="section" id={module.id} key={module.id}>
+      <div className="section-heading"><div><h2>{module.title}</h2><p>{module.subtitle}</p></div></div>
+      <div className="lesson-grid">{lessons.filter(lesson => lesson.module === module.id).map(lesson => <LessonCard key={lesson.id} lesson={lesson} done={current.progress.read.includes(lesson.id)}/>)}</div>
+    </section>)}
+  </>;
+}
+
+const diagrams: Record<string,{label:string; nodes:string[]}> = {
+  basics:{label:"Модель воды в разных состояниях",nodes:["H₂O · лёд","H₂O · жидкость","H₂O · пар"]},
+  language:{label:"Как прочитать формулу Ca(OH)₂",nodes:["1 × Ca","2 × O","2 × H"]},
+  calculations:{label:"Путь для расчётов по уравнению",nodes:["m / M → n","n · ν₂ / ν₁","n₂ · M₂ → m₂"]},
+  inorganic:{label:"Модель образования осадка",nodes:["Ca²⁺","CO₃²⁻","CaCO₃ ↓"]},
+  advanced:{label:"Путь к разгадке состава",nodes:["Данные","Ограничения","Подстановка"]},
+};
+const lessonLinks: Record<string,string> = {start:"demo",atoms:"table",periodic:"table",formulas:"formula",equations:"reaction",mass:"calculator",mole:"calculator",stoich:"calculator",solutions:"demo",redox:"reaction",gases:"calculator"};
+export function LessonPage({id}:{id:string}) {
+  const {current,change} = useProgress();
+  const lesson = lessonById.get(id)!;
+  const meta = moduleMeta[lesson.module];
+  const done = current.progress.read.includes(id);
+  const next = lessons[lessons.findIndex(item => item.id===id)+1];
+  const art = diagrams[lesson.module];
+  return <div className="reading">
+    <nav className="breadcrumb"><Link href="/course">Курс</Link><ChevronRight size={14}/><Link href={`/course#${lesson.module}`}>{meta.title}</Link></nav>
+    <PageIntro title={lesson.title} description={lesson.intro} icon={BookOpen}/>
+    <div className="meta lesson-meta"><Clock3 size={16}/> {lesson.minutes} мин <span className="meta-divider"/> {lesson.grade} классы</div>
+    <div className="lesson-body panel">
+      {lesson.blocks.map(([title,text])=><section key={title}><h2>{title}</h2><p>{text}</p></section>)}
+      <div className="formula-banner"><Atom size={22}/><span>{lesson.rule}</span></div>
+      <figure className="diagram"><figcaption>{art.label}</figcaption><div>{art.nodes.map((label,index)=><span key={label}><b>{label}</b>{index < art.nodes.length-1 && <i aria-hidden="true">→</i>}</span>)}</div></figure>
+      <div className="table-scroll"><table><thead><tr>{lesson.table[0].map(item=><th key={item}>{item}</th>)}</tr></thead><tbody>{lesson.table.slice(1).map(row=><tr key={row[0]}>{row.map((item,index)=><td key={index}>{item}</td>)}</tr>)}</tbody></table></div>
+      <section className="example"><h2>Разбор примера</h2><p><strong>{lesson.example.question}</strong></p><ol>{lesson.example.steps.map(step=><li key={step}>{step}</li>)}</ol></section>
+      <div className="mistake"><Lightbulb size={20}/><div><strong>Частая ошибка</strong><p>{lesson.mistake}</p></div></div>
+      {lesson.source && <SourceNotice>{lesson.source} <Link href="/sources">О материалах курса</Link>.</SourceNotice>}
+    </div>
+    <div className="actions lesson-actions">
+      <button className={`button ${done?"outline":"primary"}`} onClick={()=>change(progress=>({...progress,read:done ? progress.read.filter(item=>item!==id) : [...new Set([...progress.read,id])]}))}><Check size={18}/>{done?"Урок завершён":"Отметить как изученное"}</button>
+      <Link className="button outline" href={`/practice?topic=${id}&mode=study`}>Задания к уроку</Link>
+      {lessonLinks[id] && <Link className="button outline" href={`/lab/${lessonLinks[id]}`}>Открыть инструмент</Link>}
+      {next && <Link className="text-link" href={`/course/${next.id}`}>Следующий урок</Link>}
+    </div>
+  </div>;
+}
+
+export function SourcesPage() {
+  return <div className="reading"><PageIntro title="Источники" description="По каким материалам подготовлены уроки, справочник и олимпиадные тренировки."/>
+    <div className="panel lesson-body">
+      <section><h2>Олимпиадные материалы</h2><p>Тренировочные задания основаны на муниципальном этапе ВсОШ по химии для 7–8 классов за 2025/26. На карточках указан номер первоисточника. Некоторые примеры разбиты на отдельные шаги или охватывают часть исходного вопроса.</p>
+      {Object.values(archives).map(item=><div className="source-row" key={item.area}><strong>{item.area}</strong><a href={item.tasks} target="_blank" rel="noreferrer">Задания</a><a href={item.solutions} target="_blank" rel="noreferrer">Решения</a></div>)}</section>
+      <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p></section>
+      <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
+    </div></div>;
+}
