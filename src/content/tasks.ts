@@ -1,29 +1,7 @@
-export type Unit = "" | "г" | "г/моль" | "моль" | "л" | "м³" | "К" | "%" | "моль/л";
-export type AnswerField = {
-  label: string;
-  expected: string[];
-  unit?: Unit;
-  tolerance?: number;
-  options?: string[];
-  kind?: "words" | "formula" | "equation" | "set";
-};
-export type Exercise = {
-  id: string; topic: string; title: string; level: "base" | "challenge" | "olymp";
-  prompt: string; fields: AnswerField[]; hints: string[]; solutions: string[]; error: string;
-  source?: { region: "moscow" | "region"; number: string };
-};
-export const archives = {
-  moscow: {
-    area: "Москва",
-    tasks: "https://vos.olimpiada.ru/upload/files/Arhive_tasks/2025-26/mun/chem/tasks-chem-7-8-mun-msk-25-26.pdf",
-    solutions: "https://vos.olimpiada.ru/upload/files/Arhive_tasks/2025-26/mun/chem/sol-chem-7-8-mun-msk-25-26.pdf",
-  },
-  region: {
-    area: "Московская область",
-    tasks: "https://reg.storage.yandexcloud.net/public/olymp_tasks/task_4458_1764309063.pdf",
-    solutions: "https://tasks.olimpiada.ru/upload/files/tasks/76/2025/sol-chem-7-8-teor-mun-mosobl-25-26.pdf",
-  },
-};
+import { archivedWritten, elementPractice, workbookTasks } from "./expansion-tasks";
+import type { AnswerField, Exercise, Unit } from "./task-types";
+export { archives } from "./task-types";
+export type { AnswerField, Exercise, Unit } from "./task-types";
 
 const pd = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 5, useGrouping: false });
 const fmt = (value: number) => pd.format(value);
@@ -118,5 +96,5 @@ const solutionExercises = [[12,150],[20,80],[5,200],[16,160],[45,300],[9,120],[1
   [`ω = ${salt}/${total} × 100% = ${fmt(salt/total*100)}%.`,`Масса воды = ${total} − ${salt} = ${total-salt} г.`],
   "Не прибавляй соль к указанной массе раствора: эта масса уже включает соль.",
 ));
-export const exercises = [...core, ...isotopeExercises, ...massExercises, ...stoichExercises, ...solutionExercises, ...municipalExercises];
+export const exercises = [...core, ...isotopeExercises, ...massExercises, ...stoichExercises, ...solutionExercises, ...municipalExercises, ...workbookTasks, ...archivedWritten, ...elementPractice];
 export const exerciseById = new Map(exercises.map(exercise => [exercise.id, exercise]));

@@ -5,38 +5,43 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2, ChevronRight, ClipboardList, Lightbulb, RotateCcw, Shuffle, Trophy } from "lucide-react";
 import { useState } from "react";
 import { lessonById, lessons } from "../content/lessons";
-import { archives, exercises, type AnswerField, type Exercise } from "../content/tasks";
-import { checkAnswers, unitOptions, type AnswerInput } from "../lib/answers";
+import { archives, type PublicExercise } from "../content/task-types";
+import { publicExercises } from "../lib/task-index";
+import { unitOptions, type AnswerInput } from "../lib/answers";
+import type { FieldMark } from "../lib/student";
+import type { PracticeResult } from "../lib/practice-result";
+import { schoolApi, schoolError } from "../lib/school-client";
 import { recordAttempt } from "../lib/progress";
 import { useProgress } from "./progress-context";
 import { PageIntro, pretty, SourceNotice } from "./ui";
 
 const modes = [
   ["study","Изучение темы"], ["practice","Самостоятельно"], ["test","Контрольная"],
-  ["olymp","Олимпиадная"], ["random","Случайный вариант"], ["errors","Работа над ошибками"],
+  ["olymp","Олимпиадная"], ["written","Письменные"], ["random","Случайный вариант"], ["errors","Работа над ошибками"],
 ] as const;
 type Mode = (typeof modes)[number][0];
 const levels = {base:"Базовый",challenge:"Повышенный",olymp:"Олимпиадный"};
 const modeText:Record<Mode,string> = {
-  study:"В изучении можно открыть подсказку и посмотреть разбор в любой момент.",
-  practice:"Решай в удобном порядке. Подсказка и разбор доступны в карточке задачи.",
-  test:"Контрольная включает до пяти заданий. Проверка и разбор появятся после сдачи.",
-  olymp:"Олимпиадные задачи можно решать с промежуточной проверкой и подсказками.",
+  study:"Разбор откроется после верного решения. Если ошибёшься, появятся подсказки.",
+  practice:"Решай в удобном порядке. Сначала введи ответ, затем проверь его.",
+  test:"Выполни до пяти задач и сдай вариант целиком.",
+  olymp:"Архивные задачи с указанием этапа и года. Для длинных заданий есть письменный режим.",
+  written:"Решай на бумаге. Преподаватель назначает работу, принимает её по фото и открывает разбор после проверки.",
   random:"Сгенерируй вариант до пяти задач из выбранной темы или всего банка.",
   errors:"Здесь собраны задачи, в которых последняя попытка была с ошибкой.",
 };
 const formatAnswer = new Intl.NumberFormat("ru-RU",{maximumFractionDigits:5,useGrouping:false});
-const fieldStatus = {correct:"Верно",wrong:"Проверь значение",unit:"Проверь размерность",empty:"Заполни поле"};
+const fieldStatus:Record<FieldMark,string> = {correct:"Верно",wrong:"Проверь значение",unit:"Проверь размерность",empty:"Заполни поле"};
 
 export function FieldInput({field,value,onChange,feedback,id,disabled}:{
-  field:Pick<AnswerField,"label"|"options"> & {unit?:string|boolean};
-  value?:AnswerInput; onChange:(next:AnswerInput)=>void; feedback?:keyof typeof fieldStatus; id:string;disabled?:boolean;
+  field:{label:string;options?:string[];unit?:string|boolean|null};
+  value?:AnswerInput;onChange:(next:AnswerInput)=>void;feedback?:FieldMark;id:string;disabled?:boolean;
 }) {
   return <div className={`answer-field ${feedback ?? ""}`}><label htmlFor={id}>{field.label}</label>
     <div className="field-controls">
       {field.options ? <select id={id} disabled={disabled} value={value?.value ?? ""} onChange={event=>onChange({value:event.target.value})}>
         <option value="">Выбери ответ</option>{field.options.map(option=><option key={option} value={option}>{option}</option>)}</select> :
-        <input id={id} disabled={disabled} autoComplete="off" value={value?.value ?? ""} placeholder={field.unit?"Число":"Ответ"} onChange={event=>onChange({...value,value:event.target.value})}/>}
+        <input id={id} disabled={disabled} maxLength={300} autoComplete="off" value={value?.value ?? ""} placeholder={field.unit?"Число":"Ответ"} onChange={event=>onChange({...value,value:event.target.value})}/>}
       {field.unit && <select disabled={disabled} aria-label={`Единица для ${field.label}`} value={value?.unit ?? ""} onChange={event=>onChange({value:value?.value ?? "",unit:event.target.value})}>
         <option value="">Единица</option>{unitOptions.map(unit=><option key={unit}>{unit}</option>)}
       </select>}
@@ -45,119 +50,133 @@ export function FieldInput({field,value,onChange,feedback,id,disabled}:{
   </div>;
 }
 
-function ExerciseSource({exercise}:{exercise:Exercise}) {
+function ExerciseSource({exercise}:{exercise:PublicExercise}) {
+  if(exercise.workbook)return <SourceNotice><strong>Авторская тетрадь ХимЛаб · Программа 05</strong><br/>Задание {exercise.workbook}</SourceNotice>;
   if (!exercise.source) return null;
   const archive=archives[exercise.source.region];
-  return <SourceNotice><strong>ВсОШ · Муниципальный этап · {archive.area}</strong><br/>2025/26, 7–8 классы, № {exercise.source.number} · тренировочная версия<br/><a href={archive.tasks} target="_blank" rel="noreferrer">Оригинальный комплект</a></SourceNotice>;
+  return <SourceNotice><strong>ВсОШ · Муниципальный этап{archive.area ? ` · ${archive.area}` : ""}</strong><br/>{archive.year}, 7–8 классы, № {exercise.source.number} · тренировочная версия{archive.tasks&&<><br/><a href={archive.tasks} target="_blank" rel="noreferrer">Оригинальный комплект</a></>}</SourceNotice>;
 }
-function Solution({exercise}:{exercise:Exercise}) {
-  return <div className="solution"><h3>Пошаговое решение</h3><ol>{exercise.solutions.map(step=><li key={step}>{step}</li>)}</ol>
-    <div className="solution-answer"><strong>Ответ</strong> {exercise.fields.map(field=>`${field.label}: ${field.expected.map(answer=>field.unit !== undefined ? formatAnswer.format(Number(answer)) : pretty(answer)).join(" / ")}${field.unit ? " " + field.unit : ""}`).join(" · ")}</div>
-    <div className="mistake"><Lightbulb size={19}/><div><strong>Частая ошибка</strong><p>{exercise.error}</p></div></div>
+function Solution({solution}:{solution:NonNullable<PracticeResult["solution"]>}) {
+  return <div className="solution"><h3>Пошаговое решение</h3><ol>{solution.steps.map((step,index)=><li key={index}>{step}</li>)}</ol>
+    <div className="solution-answer"><strong>Ответ</strong> {solution.answers.map(field=>`${field.label}: ${field.expected.map(answer=>field.unit !== undefined ? formatAnswer.format(Number(answer)) : pretty(answer)).join(" / ")}${field.unit ? " " + field.unit : ""}`).join(" · ")}</div>
+    <div className="mistake"><Lightbulb size={19}/><div><strong>Частая ошибка</strong><p>{solution.error}</p></div></div>
   </div>;
 }
-function SingleExercise({exercise,mode,onBack}:{exercise:Exercise;mode:Mode;onBack:()=>void}) {
-  const {change} = useProgress();
-  const [values,setValues] = useState<AnswerInput[]>([]);
-  const [feedback,setFeedback] = useState<ReturnType<typeof checkAnswers>>();
-  const [hints,setHints] = useState(0);
-  const [solution,setSolution] = useState(false);
-  const allCorrect = !!feedback?.every(result=>result==="correct");
+function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>void}) {
+  const {current,change}=useProgress();
+  const [values,setValues]=useState<AnswerInput[]>([]);
+  const [feedback,setFeedback]=useState<PracticeResult>();
+  const [hints,setHints]=useState(0);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function check() {
+    setBusy(true);setError("");setHints(0);
+    try {
+      const {results}=await schoolApi<{results:PracticeResult[]}>("practice",{key:current.studentKey,
+        attempts:[{id:crypto.randomUUID(),exercise:exercise.id,answers:exercise.fields.map((_,index)=>values[index]??{value:""})}]});
+      setFeedback(results[0]);
+      if(results[0].marks.every(mark=>mark!=="empty"))change(progress=>recordAttempt(progress,exercise.id,results[0].correct));
+    } catch(reason){setError(schoolError(reason));} finally{setBusy(false);}
+  }
   return <section className="panel exercise-detail">
-    <div className="section-heading"><button className="text-link" onClick={onBack}>К списку задач</button><span className={`level ${exercise.level}`}>{levels[exercise.level]}</span></div>
-    <h2>{exercise.title}</h2><p>{exercise.prompt}</p>
+    <div className="section-heading"><button className="text-link" onClick={onBack}>К списку задач</button><span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":levels[exercise.level]}</span></div>
+    <h2>{exercise.title}</h2><p className="multiline">{exercise.prompt}</p>
     <ExerciseSource exercise={exercise}/>
-    <form onSubmit={event=>{event.preventDefault();const marks=checkAnswers(exercise.fields,values);setFeedback(marks);if(marks.every(mark=>mark!=="empty")) change(progress=>recordAttempt(progress,exercise.id,marks.every(mark=>mark==="correct")));}}>
-      <div className="answer-grid">{exercise.fields.map((field,index)=><FieldInput key={field.label} id={`answer-${index}`} field={field} value={values[index]} feedback={feedback?.[index]} onChange={next=>setValues(previous=>{const copy=[...previous];copy[index]=next;return copy;})}/>)}</div>
-      <div className="actions">
-        <button className="button primary" type="submit"><CheckCircle2 size={18}/> Проверить ответ</button>
-        {hints < exercise.hints.length && <button className="button outline" type="button" onClick={()=>setHints(hints+1)}><Lightbulb size={17}/>{hints?"Следующая подсказка":"Подсказка"}</button>}
-        {(mode==="study" || feedback || hints>0) && <button className="text-link" type="button" onClick={()=>setSolution(!solution)}>{solution?"Скрыть решение":"Показать решение"}</button>}
-      </div>
-    </form>
-    {feedback && <p role="status" className={allCorrect?"notice good":"notice"}>{allCorrect?"Верно! Результат сохранён.":"В полях указано, что нужно перепроверить."}</p>}
-    {hints>0 && <div className="hint-list"><strong>Подсказки</strong><ol>{exercise.hints.slice(0,hints).map(hint=><li key={hint}>{hint}</li>)}</ol></div>}
-    {solution && <Solution exercise={exercise}/>}
+    {exercise.writtenOnly ? <div className="notice"><strong>Что должно быть в тетради</strong><p>Запиши данные, формулы или уравнения, вычисления с единицами и итог. Если преподаватель назначил эту задачу, приложи страницы в своём варианте.</p><Link className="text-link" href="/work">Мои задания и работы</Link></div> :
+    <form onSubmit={event=>{event.preventDefault();void check();}}>
+      <div className="answer-grid">{exercise.fields.map((field,index)=><FieldInput key={index} id={`answer-${index}`} field={{...field,unit:exercise.units[index]}} value={values[index]} disabled={busy} feedback={feedback?.marks[index]} onChange={next=>setValues(previous=>{const copy=[...previous];copy[index]=next;return copy;})}/>)}</div>
+      <div className="actions"><button className="button primary" disabled={busy} type="submit"><CheckCircle2 size={18}/>{busy?"Проверяем…":"Проверить ответ"}</button>
+        {feedback&&hints<feedback.hints.length&&<button className="button outline" type="button" onClick={()=>setHints(hints+1)}><Lightbulb size={17}/>{hints?"Следующая подсказка":"Подсказка"}</button>}</div>
+    </form>}
+    {error&&<p role="status" className="notice error">{error}</p>}
+    {feedback&&<p role="status" className={feedback.correct?"notice good":"notice"}>{feedback.correct?"Верно! Результат сохранён.":"В полях указано, что нужно перепроверить."}</p>}
+    {!!hints&&feedback&&<div className="hint-list"><strong>Подсказки</strong><ol>{feedback.hints.slice(0,hints).map((hint,index)=><li key={index}>{hint}</li>)}</ol></div>}
+    {feedback?.solution&&<Solution solution={feedback.solution}/>}
   </section>;
 }
-
-function Variant({list,mode,onBack}:{list:Exercise[];mode:Mode;onBack:()=>void}) {
-  const {change}=useProgress();
+function Variant({list,mode,onBack}:{list:PublicExercise[];mode:Mode;onBack:()=>void}) {
+  const {change,current}=useProgress();
   const [answers,setAnswers]=useState<AnswerInput[][]>([]);
-  const [summary,setSummary]=useState<ReturnType<typeof checkAnswers>[]>();
-  const solved=summary?.filter(row=>row.every(mark=>mark==="correct")).length ?? 0;
-  function submit() {
-    if(summary) return;
-    const result=list.map((exercise,index)=>checkAnswers(exercise.fields,answers[index] ?? []));
-    const right=result.filter(row=>row.every(mark=>mark==="correct")).length;
-    change(progress=>{
-      let updated=progress;
-      list.forEach((exercise,index)=>{updated=recordAttempt(updated,exercise.id,result[index].every(mark=>mark==="correct"));});
-      if(mode==="test") updated={...updated,grades:[{date:new Date().toISOString(),correct:right,total:list.length},...updated.grades].slice(0,60)};
-      return updated;
-    });
-    setSummary(result);
+  const [summary,setSummary]=useState<PracticeResult[]>();
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const solved=summary?.filter(row=>row.correct).length??0;
+  async function submit() {
+    setBusy(true);setError("");
+    try {
+      const {results}=await schoolApi<{results:PracticeResult[]}>("practice",{key:current.studentKey,attempts:list.map((exercise,index)=>({
+        id:crypto.randomUUID(),exercise:exercise.id,answers:exercise.fields.map((_,j)=>answers[index]?.[j]??{value:""}),
+      }))});
+      const right=results.filter(item=>item.correct).length;
+      change(progress=>{
+        let updated=progress;
+        list.forEach((exercise,index)=>{if(results[index].marks.every(mark=>mark!=="empty"))updated=recordAttempt(updated,exercise.id,results[index].correct);});
+        if(mode==="test")updated={...updated,grades:[{date:new Date().toISOString(),correct:right,total:list.length},...updated.grades].slice(0,60)};
+        return updated;
+      });
+      setSummary(results);
+    }catch(reason){setError(schoolError(reason));}finally{setBusy(false);}
   }
   return <div className="variant">
     <div className="section-heading"><h2>{mode==="test"?"Контрольная работа":"Случайный вариант"}</h2><button className="text-link" onClick={onBack}>К выбору режима</button></div>
     {summary && <div className="notice good" role="status">Верных задач: {solved} из {list.length}. Результат сохранён.</div>}
-    <form onSubmit={event=>{event.preventDefault();submit();}}>
-      {list.map((exercise,index)=><section className="panel exercise-detail" key={exercise.id}><h3>{index+1}. {exercise.title}</h3><p>{exercise.prompt}</p>
-        <div className="answer-grid">{exercise.fields.map((field,fieldIndex)=><FieldInput key={field.label} id={`variant-${index}-${fieldIndex}`} field={field} value={answers[index]?.[fieldIndex]} disabled={!!summary} feedback={summary?.[index]?.[fieldIndex]} onChange={next=>setAnswers(previous=>{const copy=[...previous];copy[index]=[...(copy[index]??[])];copy[index][fieldIndex]=next;return copy;})}/>)}</div>
-        {summary && <details className="disclosure"><summary>Ответ и решение</summary><Solution exercise={exercise}/><ExerciseSource exercise={exercise}/></details>}
+    <form onSubmit={event=>{event.preventDefault();void submit();}}>
+      {list.map((exercise,index)=><section className="panel exercise-detail" key={exercise.id}><h3>{index+1}. {exercise.title}</h3><p className="multiline">{exercise.prompt}</p>
+        <div className="answer-grid">{exercise.fields.map((field,fieldIndex)=><FieldInput key={fieldIndex} id={`variant-${index}-${fieldIndex}`} field={{...field,unit:exercise.units[fieldIndex]}} value={answers[index]?.[fieldIndex]} disabled={busy||!!summary} feedback={summary?.[index]?.marks[fieldIndex]} onChange={next=>setAnswers(previous=>{const copy=[...previous];copy[index]=[...(copy[index]??[])];copy[index][fieldIndex]=next;return copy;})}/>)}</div>
+        {summary?.[index]?.solution&&<details className="disclosure"><summary>Ответ и решение</summary><Solution solution={summary[index].solution}/></details>}
       </section>)}
-      {!summary && <button className="button primary" type="submit">Сдать вариант</button>}
+      {error&&<p role="status" className="notice error">{error}</p>}
+      {!summary&&<button className="button primary" disabled={busy} type="submit">Сдать вариант</button>}
     </form>
   </div>;
 }
 
 function shuffle<T>(entries:T[]) {
   const copy=[...entries];
-  for(let i=copy.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [copy[i],copy[j]]=[copy[j],copy[i]];
-  }
+  for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
   return copy;
 }
 export function PracticePage({olympiad=false}:{olympiad?:boolean}) {
   const params=useSearchParams();
   const initialMode=modes.find(([id])=>id===params.get("mode"))?.[0] ?? (olympiad ? "olymp":"practice");
   const initialTopic=lessonById.has(params.get("topic") ?? "") ? params.get("topic")! : "";
-  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}`} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad}/>;
+  const workbook=params.get("source")==="workbook";
+  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}/${workbook}`} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad} workbook={workbook}/>;
 }
-
-function PracticeWorkspace({initialMode,initialTopic,olympiad}:{initialMode:Mode;initialTopic:string;olympiad:boolean}) {
-  const {current} = useProgress();
+function PracticeWorkspace({initialMode,initialTopic,olympiad,workbook}:{initialMode:Mode;initialTopic:string;olympiad:boolean;workbook:boolean}) {
+  const {current}=useProgress();
   const [mode,setMode]=useState(initialMode);
   const [topic,setTopic]=useState(initialTopic);
   const [level,setLevel]=useState("");
   const [region,setRegion]=useState("");
-  const [selected,setSelected]=useState<Exercise>();
-  const [variant,setVariant]=useState<Exercise[]>();
+  const [selected,setSelected]=useState<PublicExercise>();
+  const [variant,setVariant]=useState<PublicExercise[]>();
   const [shown,setShown]=useState(12);
-  const bank=exercises.filter(exercise=>
-    (!topic || exercise.topic===topic) && (!level || exercise.level===level) &&
-    (mode!=="olymp" || Boolean(exercise.source)) &&
+  const [onlyWorkbook,setOnlyWorkbook]=useState(workbook);
+  const bank=publicExercises.filter(exercise=>
+    (!topic || exercise.topic===topic) && (!level || exercise.level===level) && (!onlyWorkbook || exercise.workbook!==undefined) &&
+    (mode!=="olymp" || Boolean(exercise.source)) && (mode==="olymp"||mode==="written" ? mode!=="written"||exercise.writtenOnly : !exercise.writtenOnly) &&
     (!region || mode!=="olymp" || exercise.source?.region===region) &&
     (mode!=="errors" || current.progress.attempts[exercise.id]?.right===false)
   );
-  if (selected) return <SingleExercise key={selected.id} exercise={selected} mode={mode} onBack={()=>setSelected(undefined)}/>;
+  if (selected) return <SingleExercise key={selected.id} exercise={selected} onBack={()=>setSelected(undefined)}/>;
   if (variant) return <Variant list={variant} mode={mode} onBack={()=>setVariant(undefined)}/>;
   return <>
-    <PageIntro title={olympiad?"Олимпиадная подготовка":"Задачи по химии"} description={olympiad?"Тренировочные версии задач ВсОШ для 7–8 классов. Москва и Московская область, 2025/26.":"Выбери тему и режим. Химические формулы, вычисления и единицы измерения проверяются по шагам."} icon={olympiad?Trophy:ClipboardList}/>
-    <div className="tabs" aria-label="Режим задач">{modes.map(([id,label])=><button type="button" key={id} className={mode===id?"selected":""} aria-pressed={mode===id} onClick={()=>{setMode(id);setLevel("");setShown(12);}}>{label}</button>)}</div>
+    <PageIntro title={olympiad?"Олимпиадная подготовка":"Задачи по химии"} description={olympiad?"Тренировочные версии задач ВсОШ для 7–8 классов и письменные задания с разбором после проверки.":"Выбери тему и режим. Химические формулы, вычисления и единицы измерения проверяются по шагам."} icon={olympiad?Trophy:ClipboardList}/>
+    <div className="tabs" aria-label="Режим задач">{modes.map(([id,label])=><button type="button" key={id} className={mode===id?"selected":""} aria-pressed={mode===id} onClick={()=>{setMode(id);setLevel("");setShown(12);if(id==="olymp"||id==="written")setOnlyWorkbook(false);}}>{label}</button>)}</div>
     <div className="panel filters">
       <div><label htmlFor="topic">Тема</label><select id="topic" value={topic} onChange={event=>{setTopic(event.target.value);setShown(12);}}><option value="">Все темы</option>{lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></div>
-      <div>{mode==="olymp"?<><label htmlFor="region">Регион</label><select id="region" onChange={event=>{setRegion(event.target.value);setShown(12);}} value={region}><option value="">Оба региона</option><option value="moscow">Москва</option><option value="region">Московская область</option></select></>:<><label htmlFor="level">Уровень</label><select id="level" value={level} onChange={event=>{setLevel(event.target.value);setShown(12);}}><option value="">Все уровни</option>{Object.entries(levels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></>}</div>
+      <div>{mode==="olymp"?<><label htmlFor="region">Комплект</label><select id="region" onChange={event=>{setRegion(event.target.value);setShown(12);}} value={region}><option value="">Все комплекты</option>{Object.entries(archives).map(([id,archive])=><option key={id} value={id}>{archive.area||"Регион в комплекте не указан"} · {archive.year}</option>)}</select></>:<><label htmlFor="level">Уровень</label><select id="level" value={level} onChange={event=>{setLevel(event.target.value);setShown(12);}}><option value="">Все уровни</option>{Object.entries(levels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></>}</div>
     </div>
+    {mode!=="olymp"&&mode!=="written"&&<label className="check-label workbook-filter"><input type="checkbox" checked={onlyWorkbook} onChange={event=>{setOnlyWorkbook(event.target.checked);setShown(12);}}/> Только авторская тетрадь 05</label>}
     <div className="section-heading compact"><div><h2>{mode==="errors"?"Задачи для повторения":"Подборка задач"}</h2><p>{modeText[mode]}</p></div><span className="section-count">{bank.length} задач</span></div>
-    {(mode==="test"||mode==="random") && <button className="button primary variant-start" disabled={!bank.length} onClick={()=>setVariant(shuffle(bank).slice(0,5))}><Shuffle size={18}/>{mode==="test"?"Начать контрольную":"Собрать случайный вариант"}</button>}
-    {!bank.length && <div className="panel empty"><RotateCcw size={24}/><h3>{mode==="errors"?"Ошибок для повторения пока нет":"Задач с такими фильтрами нет"}</h3><p>{mode==="errors"?"После неверной завершённой попытки задача появится здесь.":"Выбери другую тему или уровень."}</p></div>}
+    {(mode==="test"||mode==="random")&&<button className="button primary variant-start" disabled={!bank.length} onClick={()=>setVariant(shuffle(bank).slice(0,5))}><Shuffle size={18}/>{mode==="test"?"Начать контрольную":"Собрать случайный вариант"}</button>}
+    {!bank.length&&<div className="panel empty"><RotateCcw size={24}/><h3>{mode==="errors"?"Ошибок для повторения пока нет":"Задач с такими фильтрами нет"}</h3></div>}
     {mode!=="test"&&mode!=="random"&&<div className="practice-grid">{bank.slice(0,shown).map(exercise=><button className="panel practice-card" type="button" onClick={()=>setSelected(exercise)} key={exercise.id}>
-      <span className={`level ${exercise.level}`}>{exercise.source?`${archives[exercise.source.region].area} · № ${exercise.source.number}`:levels[exercise.level]}</span>
+      <span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":exercise.source?`${archives[exercise.source.region].year} · № ${exercise.source.number}`:levels[exercise.level]}</span>
       <strong>{exercise.title}</strong><span className="practice-meta">{lessonById.get(exercise.topic)?.title}<ChevronRight size={17}/></span>
     </button>)}</div>}
-    {mode!=="test"&&mode!=="random"&&bank.length>shown&&<button type="button" onClick={()=>setShown(shown+12)} className="button outline load-more">Показать ещё</button>}
-    {mode==="olymp" && <p className="section-footer"><Link href="/sources">Официальные источники и материалы курса</Link></p>}
+    {mode!=="test"&&mode!=="random"&&bank.length>shown&&<button onClick={()=>setShown(shown+12)} className="button outline load-more">Показать ещё</button>}
+    {mode==="olymp" && <p className="section-footer"><Link href="/sources">Источники и материалы курса</Link></p>}
   </>;
 }

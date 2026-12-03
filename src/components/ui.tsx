@@ -18,6 +18,7 @@ export const mainNav = [
 ];
 export const accountNav = [
   {href:"/profile",label:"Мой прогресс",icon:UserRound},
+  {href:"/work",label:"Мои задания",icon:ClipboardList},
   {href:"/teacher",label:"Преподавателю",icon:GraduationCap},
 ];
 export const moduleIcons = {basics:Atom,language:Orbit,calculations:Sigma,inorganic:FlaskConical,advanced:Trophy};

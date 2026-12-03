@@ -77,7 +77,12 @@ test("every lesson has exercises and all answer keys pass their graders", () => 
   for(const lesson of lessons) assert.ok(exercises.some(exercise=>exercise.topic===lesson.id),lesson.id);
   for(const exercise of exercises){
     assert.ok(lessonById.has(exercise.topic),exercise.id);
-    assert.ok(exercise.hints.length && exercise.solutions.length && exercise.error,exercise.id);
+    if(exercise.writtenOnly) {
+      assert.equal(exercise.fields.length,0);
+      assert.equal(exercise.solutions.length,0);
+    } else {
+      assert.ok(exercise.hints.length && exercise.solutions.length && exercise.error,exercise.id);
+    }
     const feedback=checkAnswers(exercise.fields,exercise.fields.map(field=>({value:field.expected[0],unit:field.unit})));
     assert.ok(feedback.every(status=>status==="correct"),`${exercise.id}: ${feedback.join(", ")}`);
     if(exercise.source){assert.ok(archives[exercise.source.region].tasks.startsWith("https://"));assert.equal(exercise.level,"olymp");}
@@ -112,4 +117,20 @@ test("teacher formulas preserve element case", () => {
   const field=customAnswerField({title:"Газ",prompt:"Введи формулу.",answer:"CO",kind:"formula",hint:"",solution:"CO"});
   assert.equal(checkAnswer(field,{value:"CO"}),"correct");
   assert.equal(checkAnswer(field,{value:"Co"}),"wrong");
+});
+
+test("calculations in the December sources agree with independent formulas and balances", () => {
+  const key=(id:string)=>exercises.find(exercise=>exercise.id===id)!;
+  assert.equal(Number(key("wb05-9").fields[0].expected[0]),16/molarMass("CuO")*100);
+  assert.equal(Number(key("wb05-12").fields[1].expected[0]),30*(2*32/molarMass("FeS2")));
+  assert.ok(Math.abs(Number(key("wb05-15").fields[2].expected[0])-(13/65-0.30/2)*65)<0.001);
+  assert.equal(Number(key("wb05-22").fields[1].expected[0]),0.5*2*22.4);
+  assert.equal(molarMass("PF3"),88);
+  assert.equal(molarMass("PF5"),126);
+  assert.equal(molarMass("P2F4"),138);
+  assert.equal(molarMass("NaPO3"),102);
+  assert.equal(molarMass("Na4P2O7"),266);
+  assert.equal(Math.round(273*(1.783-1)),214);
+  assert.equal(Math.round(36*(1.783 - 32/22.4)/(32/22.4-1)),30);
+  assert.ok(checkEquation("Cu2(OH)2CO3 → 2CuO + H2O + CO2").balanced);
 });

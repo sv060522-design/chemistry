@@ -1,0 +1,315 @@
+"use client";
+
+import Link from "next/link";
+import { ClipboardCheck, Download, FileUp, KeyRound, UserRound, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { lessons, lessonById } from "../content/lessons";
+import { newProgress } from "../lib/progress";
+import { schoolApi, schoolError } from "../lib/school-client";
+import type { StudentEntry, StudentHome, TeacherStudent } from "../lib/student";
+import { publicExerciseById } from "../lib/task-index";
+import { maxWorkBytes, maxWorkFiles, type WorkFile, type WorkUpload, type WrittenWork } from "../lib/written-work";
+import { useProgress } from "./progress-context";
+import { PageIntro } from "./ui";
+
+type PreparedFile=WorkUpload&{bytes:number};
+const imageTypes=["image/jpeg","image/png","image/webp"];
+function encodeBytes(bytes:Uint8Array) {
+  let binary="";
+  for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
+  return btoa(binary);
+}
+async function prepareFile(file:File,index:number,side:"student"|"teacher"):Promise<PreparedFile> {
+  const title=side==="student"?"Решение":"Проверка";
+  let blob:Blob=file;
+  let mime:WorkUpload["mime"];
+  if(file.type==="application/pdf" || (!file.type&&/\.pdf$/i.test(file.name))){
+    mime="application/pdf";
+  }else if(imageTypes.includes(file.type)||(!file.type&&/\.(jpe?g|png|webp)$/i.test(file.name))){
+    if(file.size>28*1024*1024)throw new Error("Сними страницу отдельно или выбери фотографию меньшего размера.");
+    mime="image/jpeg";
+    let bitmap:ImageBitmap;
+    try{bitmap=await createImageBitmap(file);}catch{throw new Error("Фото не удалось прочитать. Попробуй JPG, PNG или WebP.");}
+    try{
+      const scale=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement("canvas");
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const context=canvas.getContext("2d");
+      if(!context)throw new Error("Браузер не смог обработать фотографию.");
+      context.fillStyle="#fff";context.fillRect(0,0,canvas.width,canvas.height);context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const jpeg=async(quality:number)=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));
+      const first=await jpeg(0.78);
+      if(!first)throw new Error("Не удалось подготовить фотографию.");
+      blob=first;
+      if(blob.size>430_000)blob=await jpeg(0.58)??first;
+    }finally{bitmap.close();}
+  }else{
+    throw new Error("Выбери фото JPG, PNG, WebP или PDF.");
+  }
+  if(blob.size>maxWorkBytes)throw new Error("Файл должен занимать до 2 МБ.");
+  const name=`${title}-${index+1}.${mime==="application/pdf"?"pdf":"jpg"}`;
+  return {name,mime,data:encodeBytes(new Uint8Array(await blob.arrayBuffer())),bytes:blob.size};
+}
+
+export function WorkUploadField({side,files,onChange,disabled}:{side:"student"|"teacher";files:PreparedFile[];onChange:(files:PreparedFile[])=>void;disabled:boolean}) {
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function pick(list:FileList|null){
+    if(!list?.length)return;
+    const source=Array.from(list);
+    setMessage("");
+    if(files.length+source.length>maxWorkFiles){setMessage("Можно прикрепить до четырёх страниц или файлов.");return;}
+    setBusy(true);
+    try{
+      const uploaded=await Promise.all(source.map((file,index)=>prepareFile(file,index,side)));
+      const combined=[...files,...uploaded];
+      if(combined.reduce((sum,file)=>sum+file.bytes,0)>maxWorkBytes)throw new Error("Суммарный размер файлов — до 2 МБ. Уменьши PDF или раздели страницы.");
+      onChange(combined.map((file,index)=>({...file,name:`${side==="student"?"Решение":"Проверка"}-${index+1}.${file.mime==="application/pdf"?"pdf":"jpg"}`})));
+    }catch(error){setMessage(schoolError(error));}finally{setBusy(false);}
+  }
+  const input=(camera:boolean)=><input type="file" aria-label={camera?"Сфотографировать страницу":"Выбрать файлы"}
+    accept={camera?"image/*":"image/jpeg,image/png,image/webp,application/pdf"}
+    capture={camera?"environment":undefined} multiple={!camera} disabled={disabled||busy||files.length>=maxWorkFiles}
+    onChange={event=>{void pick(event.target.files);event.target.value="";}}/>;
+  return <div className="work-file-picker"><div className="actions">
+    <label className="button outline upload"><FileUp size={17}/> Выбрать файлы{input(false)}</label>
+    {side==="student"&&<label className="button outline upload camera-upload">Сфотографировать страницу{input(true)}</label>}
+  </div>
+    <p className="muted">{busy?"Подготавливаем фото…":"До 4 файлов и 2 МБ всего. Фото сжимаются автоматически, PDF загружается как есть."}</p>
+    {!!files.length&&<ul className="draft-list">{files.map((file,index)=><li key={index}><span>{file.name} · {Math.ceil(file.bytes/1024)} КБ</span>
+      <button type="button" className="icon-button" disabled={disabled||busy} aria-label={`Убрать ${file.name}`} onClick={()=>onChange(files.filter((_,position)=>position!==index))}><X size={17}/></button></li>)}</ul>}
+    {message&&<p role="status" className="notice error">{message}</p>}
+  </div>;
+}
+
+function Downloads({files,role,secret}:{files:WorkFile[];role:"student"|"teacher";secret:string}) {
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState<string>();
+  async function download(file:WorkFile) {
+    setBusy(file.id);setError("");
+    try{
+      const response=await fetch("/api/work",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:`${role}-file`,key:secret,file:file.id}),cache:"no-store"});
+      if(!response.ok){const body=await response.json();throw new Error(body.error??"Не удалось скачать файл.");}
+      const url=URL.createObjectURL(await response.blob());
+      const a=document.createElement("a");
+      a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(reason){setError(schoolError(reason));}finally{setBusy(undefined);}
+  }
+  return <div className="work-files"><div className="actions">{files.map(file=><button type="button" className="button outline" key={file.id} disabled={!!busy} onClick={()=>void download(file)}><Download size={16}/> {file.name}</button>)}</div>
+    {error&&<p role="status" className="notice error">{error}</p>}</div>;
+}
+const formatDate=(date:string)=>new Date(date).toLocaleDateString("ru-RU");
+
+export function WrittenSubmission({code}:{code:string}) {
+  const {current}=useProgress();
+  const [files,setFiles]=useState<PreparedFile[]>([]);
+  const [sent,setSent]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [status,setStatus]=useState("");
+  const requestId=useRef<string>(undefined);
+  async function send(){
+    setBusy(true);setStatus("");
+    try{
+      requestId.current??=crypto.randomUUID();
+      await schoolApi("work",{action:"send",key:current.studentKey,id:requestId.current,code,files});
+      setSent(true);setFiles([]);
+    }catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
+  }
+  if(sent)return <div className="panel form-panel"><p className="notice good" role="status">Работа отправлена. Отметка о проверке появится в ученическом кабинете.</p><Link className="button outline" href="/work">Открыть мои работы</Link></div>;
+  if(!current.studentKey)return <div className="panel form-panel"><h2>Вход перед отправкой</h2><p>Открой ученический аккаунт по ключу преподавателя. После входа задание появится в кабинете, если оно назначено лично.</p><Link className="button primary" href="/work">Войти в ученический кабинет</Link></div>;
+  return <form className="panel form-panel" onSubmit={event=>{event.preventDefault();void send();}}>
+    <h2>Приложи своё решение</h2>
+    <p>Подпиши номера частей, покажи ход вычислений и ответ. Сфотографируй страницы по порядку. Фото и результаты будут доступны тебе и преподавателю.</p>
+    <WorkUploadField side="student" files={files} onChange={setFiles} disabled={busy}/>
+    {status&&<p role="status" className="notice error">{status}</p>}
+    <button className="button primary" disabled={!files.length||busy}>{busy?"Отправляем…":"Отправить письменную работу"}</button>
+  </form>;
+}
+
+export function StudentCabinet() {
+  const {current,state,ready,add,switchTo,setStudentAccount}=useProgress();
+  const [typed,setTyped]=useState("");
+  const [wantImport,setWantImport]=useState(false);
+  const [home,setHome]=useState<StudentHome>();
+  const [works,setWorks]=useState<WrittenWork[]>([]);
+  const [alias,setAlias]=useState("");
+  const [status,setStatus]=useState("");
+  const [busy,setBusy]=useState(false);
+  const key=current.studentKey;
+  async function refresh(access:string) {
+    return Promise.all([
+      schoolApi<{result:StudentHome}>("student",{action:"student-home",key:access}),
+      schoolApi<{works:WrittenWork[]}>("work",{action:"student-list",key:access}),
+    ]);
+  }
+  useEffect(()=>{
+    if(!key)return;
+    let active=true;
+    refresh(key).then(([student,work])=>{if(active){setHome(student.result);setAlias(student.result.alias);setWorks(work.works);}})
+      .catch(reason=>{if(active)setStatus(schoolError(reason));});
+    return()=>{active=false;};
+  },[key]);
+  async function enter(){
+    setBusy(true);setStatus("");
+    const access=typed.trim().toLowerCase();
+    try{
+      const existing=state.profiles.find(profile=>profile.studentKey===access);
+      if(!existing&&state.profiles.length>=12)throw new Error("Освободи место в списке локальных профилей.");
+      let {result}=await schoolApi<{result:StudentHome}>("student",{action:"student-home",key:access});
+      if(wantImport){
+        await schoolApi("student",{action:"student-import",key:access,progress:current.progress});
+        result=(await schoolApi<{result:StudentHome}>("student",{action:"student-home",key:access})).result;
+      }
+      if(existing)switchTo(existing.id);
+      else add({...newProgress(result.alias),read:result.read,attempts:result.attempts,grades:wantImport?current.progress.grades:[]},undefined,access);
+      setTyped("");setStatus("");
+    }catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
+  }
+  async function perform(task:()=>Promise<void>){
+    setBusy(true);setStatus("");
+    try{await task();}catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
+  }
+  return <div className="reading">
+    <PageIntro title="Ученический кабинет" description="Личные задания, письменные работы и ответы преподавателя." icon={UserRound}/>
+    {status&&<p role="status" className="notice">{status}</p>}
+    {!key?<section className="panel form-panel calculate-panel"><h2>Войти по ключу</h2><p>Ключ выдаёт преподаватель. После входа отмеченные уроки и проверенные попытки будут видны в его кабинете.</p>
+      <form onSubmit={event=>{event.preventDefault();void enter();}}>
+        <label>Ученический ключ<input type="password" autoComplete="off" maxLength={48} value={typed} onChange={event=>setTyped(event.target.value)}/></label>
+        {!!(current.progress.read.length||Object.keys(current.progress.attempts).length)&&<label className="check-label"><input type="checkbox" checked={wantImport} onChange={event=>setWantImport(event.target.checked)}/> Перенести текущий локальный прогресс при первом входе</label>}
+        <button className="button primary" disabled={busy||!ready||typed.trim().length!==48}><KeyRound size={17}/> Войти</button>
+      </form></section> : <>
+      <section className="panel form-panel">
+        <div className="section-heading"><h2>{home?.alias??current.progress.alias}</h2><div className="actions">
+          <button type="button" className="button outline" disabled={busy} onClick={()=>void perform(async()=>{const [student,work]=await refresh(key);setHome(student.result);setAlias(student.result.alias);setWorks(work.works);})}>Обновить</button>
+          <button type="button" className="button outline" onClick={()=>{setStudentAccount(current.id);setHome(undefined);setWorks([]);setAlias("");setStatus("Выход выполнен на этом устройстве.");}}>Выйти</button>
+        </div></div>
+        <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(async()=>{
+          await schoolApi("student",{action:"student-name",key,alias:alias.trim()});
+          const {result}=await schoolApi<{result:StudentHome}>("student",{action:"student-home",key});
+          setHome(result);setStudentAccount(current.id,key,result);setStatus("Псевдоним обновлён.");
+        });}}><label>Псевдоним<input maxLength={24} value={alias} onChange={event=>setAlias(event.target.value)}/></label><button className="button outline" disabled={busy||!alias.trim()}>Сохранить</button></form>
+        <Link className="text-link" href="/profile">Мой прогресс по курсу</Link>
+      </section>
+      <section className="section"><div className="section-heading"><h2>Назначено тебе</h2></div>
+        {!home?.assignments.length?<p className="panel empty">Здесь появятся варианты преподавателя.</p>:
+          <div className="work-stack">{home.assignments.map(assignment=><article className="panel form-panel" key={assignment.code}><h3>{assignment.title}</h3>
+            <p>{assignment.written?(assignment.submitted?"Фотографии отправлены":"Письменное решение"):(assignment.submitted?"Ответы отправлены":"Автоматическая проверка")}</p>
+            {assignment.submitted?(assignment.written?<a className="text-link" href="#submitted">К отправленным работам</a>:<strong>Результат · {assignment.score} из {assignment.maxScore}</strong>):<Link className="button primary" href={`/assignment/${assignment.code}`}>Открыть вариант</Link>}
+          </article>)}</div>}
+      </section>
+      <section className="section" id="submitted"><div className="section-heading"><h2>Письменные работы</h2></div>
+        {!works.length?<p className="panel empty">Отправленных письменных работ пока нет.</p>:<div className="work-stack">{works.map(work=><article className="panel form-panel" key={work.id}>
+          <div className="section-heading"><div><h3>{work.title}</h3><p>Отправлено {formatDate(work.createdAt)}</p></div><span className={`level ${work.reviewedAt?"base":"challenge"}`}>{work.reviewedAt?"Проверено":"На проверке"}</span></div>
+          <Downloads files={work.files.filter(file=>file.side==="student")} role="student" secret={key}/>
+          {work.reviewedAt?<div className="work-stack">
+            {work.score!==null&&<strong>Баллы · {work.score} из {work.maxScore}</strong>}
+            {work.feedback&&<div className="notice good multiline"><strong>Комментарий преподавателя</strong><p>{work.feedback}</p></div>}
+            <Downloads files={work.files.filter(file=>file.side==="teacher")} role="student" secret={key}/>
+            {!!work.solutions?.length&&<details className="disclosure"><summary>Авторский разбор</summary>{work.solutions.map((item,index)=><div key={index}><h3>{item.title}</h3><ol>{item.steps.map((step,i)=><li key={i}>{step}</li>)}</ol></div>)}</details>}
+          </div>:<button className="text-link danger" type="button" disabled={busy} onClick={()=>{if(window.confirm("Отозвать работу? Прикреплённые страницы будут удалены."))void perform(async()=>{
+            await schoolApi("work",{action:"withdraw",key,id:work.id});
+            const [student,next]=await refresh(key);setHome(student.result);setWorks(next.works);
+          });}}>Отозвать работу</button>}
+        </article>)}</div>}
+      </section>
+    </>}
+  </div>;
+}
+
+export function TeacherStudents({secret,students,onChange,onAssign}:{secret:string;students:StudentEntry[];onChange:(entries:StudentEntry[])=>void;onAssign:(id:string)=>void}) {
+  const [alias,setAlias]=useState("");
+  const [newKey,setNewKey]=useState("");
+  const [active,setActive]=useState<TeacherStudent>();
+  const [note,setNote]=useState("");
+  const [onlyErrors,setOnlyErrors]=useState(true);
+  const [status,setStatus]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function perform(task:()=>Promise<void>){
+    setBusy(true);setStatus("");
+    try{await task();}catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
+  }
+  async function view(id:string){
+    const {result}=await schoolApi<{result:TeacherStudent}>("student",{action:"teacher-student",key:secret,studentId:id});
+    setActive(result);setNote(result.note);
+  }
+  return <section className="panel form-panel section" aria-label="Ученики">
+    <div className="section-heading"><div><h2>Ученики</h2><p>Открой историю чтения и попыток каждого ученика.</p></div></div>
+    <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(async()=>{
+      const entry=await schoolApi<{result:StudentEntry;key:string}>("student",{action:"teacher-add-student",key:secret,alias:alias.trim()});
+      setNewKey(entry.key);onChange([...students,entry.result]);setAlias("");setStatus("Аккаунт создан. Передай ученику его ключ.");
+    });}}>
+      <label>Псевдоним нового ученика<input value={alias} maxLength={24} onChange={event=>setAlias(event.target.value)} placeholder="Например, Андрюша"/></label>
+      <button className="button primary" disabled={busy||!alias.trim()}>Добавить ученика</button>
+    </form>
+    {newKey&&<div className="notice"><label>Ключ ученика<input readOnly value={newKey} onFocus={event=>event.target.select()}/></label><div className="actions"><button type="button" className="button outline" onClick={()=>void perform(async()=>{await navigator.clipboard.writeText(newKey);setStatus("Ключ скопирован.");})}>Скопировать ключ</button><button type="button" className="text-link" onClick={()=>setNewKey("")}>Скрыть ключ</button></div></div>}
+    {status&&<p role="status" className="notice">{status}</p>}
+    {!!students.length&&<div className="actions">{students.map(student=><button type="button" className={`button ${active?.id===student.id?"primary":"outline"}`} key={student.id} disabled={busy} onClick={()=>void perform(()=>view(student.id))}>{student.alias}</button>)}</div>}
+    {active&&<div className="work-stack">
+      <div className="section-heading"><div><h3>{active.alias}</h3><p>{active.read.length} из {lessons.length} уроков прочитано · {Object.values(active.attempts).filter(item=>item.right).length} задач решено</p></div><button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button></div>
+      <details className="disclosure"><summary>Прочитанные уроки</summary>
+        {active.read.length?<ul>{active.read.map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
+      </details>
+      <details className="disclosure"><summary>Задачи и число попыток</summary>
+        <ul>{Object.entries(active.attempts).map(([id,result])=><li key={id}>{publicExerciseById.get(id)?.title??id} · {result.right?"решена":"есть ошибка"} · попыток {result.count}</li>)}</ul>
+      </details>
+      <label className="check-label"><input type="checkbox" checked={onlyErrors} onChange={event=>setOnlyErrors(event.target.checked)}/> Показывать только ошибки</label>
+      <div className="work-stack">{active.history.filter(attempt=>!onlyErrors||!attempt.correct).map(attempt=><details className="history-item" key={attempt.id}><summary><span>{publicExerciseById.get(attempt.exercise)?.title??attempt.exercise}</span><small>{formatDate(attempt.at)} · {attempt.correct?"верно":"есть ошибка"}</small></summary>
+        <ul>{attempt.details.map((field,index)=><li key={index}>{field.label} · {field.value} {field.unit} · {field.mark==="correct"?"верно":field.mark==="unit"?"неверная размерность":"нужно перепроверить"}</li>)}</ul></details>)}</div>
+      {!active.history.some(attempt=>!onlyErrors||!attempt.correct)&&<p>Попыток с таким фильтром пока нет.</p>}
+      <form onSubmit={event=>{event.preventDefault();void perform(async()=>{await schoolApi("student",{action:"teacher-note",key:secret,studentId:active.id,note});setStatus("Заметка сохранена.");});}}>
+        <label>Твоя заметка об ученике<textarea value={note} maxLength={1500} onChange={event=>setNote(event.target.value)}/></label><button className="button outline" disabled={busy}>Сохранить заметку</button>
+      </form>
+    </div>}
+  </section>;
+}
+
+function ReviewPanel({work,secret,onSaved}:{work:WrittenWork;secret:string;onSaved:()=>Promise<void>}) {
+  const [feedback,setFeedback]=useState(work.feedback??"");
+  const [score,setScore]=useState(work.score===null?"":String(work.score));
+  const [max,setMax]=useState(work.maxScore===null?"":String(work.maxScore));
+  const [files,setFiles]=useState<PreparedFile[]>([]);
+  const [status,setStatus]=useState("");
+  const [busy,setBusy]=useState(false);
+  async function submit(){
+    setBusy(true);setStatus("");
+    try{
+      await schoolApi("work",{action:"review",key:secret,id:work.id,feedback,score:score===""?null:Number(score),maxScore:max===""?null:Number(max),files});
+      setFiles([]);setStatus("Проверка сохранена. Ученик увидит комментарий и разбор.");
+      await onSaved();
+    }catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
+  }
+  return <details className="disclosure work-review"><summary>{work.reviewedAt?"Изменить проверку":"Проверить и отправить ответ"}</summary>
+    <form onSubmit={event=>{event.preventDefault();void submit();}}>
+      <label>Комментарий к решению<textarea maxLength={1500} value={feedback} onChange={event=>setFeedback(event.target.value)} placeholder="Укажи, что получилось и какой шаг стоит исправить"/></label>
+      <div className="form-grid"><label>Баллы ученика<input type="number" min="0" max="1000" value={score} onChange={event=>setScore(event.target.value)}/></label><label>Максимум баллов<input type="number" min="1" max="1000" value={max} onChange={event=>setMax(event.target.value)}/></label></div>
+      <WorkUploadField side="teacher" files={files} onChange={setFiles} disabled={busy}/>
+      {work.files.some(file=>file.side==="teacher")&&<p>При добавлении файлов они заменят ранее отправленные файлы проверки.</p>}
+      {status&&<p role="status" className="notice">{status}</p>}
+      <button className="button primary" disabled={busy||(!feedback.trim()&&!files.length&&!score)}>Отправить проверку</button>
+    </form>
+  </details>;
+}
+export function TeacherWrittenWork({secret}:{secret:string}) {
+  const [works,setWorks]=useState<WrittenWork[]>([]);
+  const [status,setStatus]=useState("");
+  const [pending,setPending]=useState(false);
+  async function refresh(){
+    setPending(true);setStatus("");
+    try{setWorks((await schoolApi<{works:WrittenWork[]}>("work",{action:"teacher-list",key:secret})).works);}
+    catch(reason){setStatus(schoolError(reason));}
+    finally{setPending(false);}
+  }
+  useEffect(()=>{void refresh();},[secret]);
+  return <section className="section" id="written-reviews">
+    <div className="section-heading"><div><h2>Письменные работы на проверку</h2><p>Скачай фото, добавь замечания по шагам и приложи файл с исправлениями.</p></div><button className="button outline" disabled={pending} onClick={()=>void refresh()}>Обновить</button></div>
+    {status&&<p role="status" className="notice error">{status}</p>}
+    {!works.length?<p className="panel empty">Здесь появятся фотографии и PDF от твоих учеников.</p>:<div className="work-stack">{works.map(work=><article className="panel form-panel" key={work.id}>
+      <div className="section-heading"><div><h3>{work.title}</h3><p>{work.alias} · {formatDate(work.createdAt)}</p></div><span className={`level ${work.reviewedAt?"base":"challenge"}`}>{work.reviewedAt?"Проверено":"Новая работа"}</span></div>
+      <Downloads files={work.files.filter(file=>file.side==="student")} role="teacher" secret={secret}/>
+      <Downloads files={work.files.filter(file=>file.side==="teacher")} role="teacher" secret={secret}/>
+      {!!work.solutions?.length&&<details className="disclosure"><summary>Разбор для преподавателя</summary>{work.solutions.map(item=><div key={item.title}><h3>{item.title}</h3><ol>{item.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>)}</details>}
+      <ReviewPanel work={work} secret={secret} onSaved={refresh}/>
+    </article>)}</div>}
+  </section>;
+}

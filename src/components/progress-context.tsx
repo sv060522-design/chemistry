@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { schoolApi } from "../lib/school-client";
+import type { StudentHome } from "../lib/student";
 import { newProgress, progressSchema, type Progress } from "../lib/progress";
 
-type Profile = { id: string; progress: Progress; backupKey?: string };
+type Profile = { id: string; progress: Progress; backupKey?: string; studentKey?: string };
 type State = { active: string; profiles: Profile[] };
 const localKey = "chemistry.school.profiles.v1";
 const initial: State = {active:"default", profiles:[{id:"default",progress:newProgress()}]};
@@ -22,10 +24,11 @@ function loadState(): State {
 type ContextValue = {
   state:State; current:Profile; ready:boolean; persisted:boolean;
   change:(updater:(progress:Progress) => Progress)=>void;
-  add:(progress:Progress,backupKey?:string)=>void;
+  add:(progress:Progress,backupKey?:string,studentKey?:string)=>void;
   switchTo:(id:string)=>void;
   remove:(id:string)=>void;
   setBackupKey:(id:string,key?:string)=>void;
+  setStudentAccount:(id:string,key?:string,home?:StudentHome)=>void;
 };
 const Context = createContext<ContextValue | null>(null);
 
@@ -47,9 +50,9 @@ export function ProgressProvider({children}:{children:ReactNode}) {
   const change: ContextValue["change"] = updater => setState(previous => ({
     ...previous,profiles:previous.profiles.map(item => item.id === current.id ? {...item,progress:updater(item.progress)} : item),
   }));
-  const add: ContextValue["add"] = (progress,backupKey) => {
+  const add: ContextValue["add"] = (progress,backupKey,studentKey) => {
     const id = crypto.randomUUID();
-    setState(previous => previous.profiles.length >= 12 ? previous : {active:id,profiles:[...previous.profiles,{id,progress,backupKey}]});
+    setState(previous => previous.profiles.length >= 12 ? previous : {active:id,profiles:[...previous.profiles,{id,progress,backupKey,studentKey}]});
   };
   const switchTo = (id:string) => setState(previous => ({...previous,active:id}));
   const remove = (id:string) => setState(previous => {
@@ -59,7 +62,21 @@ export function ProgressProvider({children}:{children:ReactNode}) {
   const setBackupKey: ContextValue["setBackupKey"] = (id,key) => setState(previous => ({
     ...previous,profiles:previous.profiles.map(item => item.id === id ? {...item,backupKey:key} : item),
   }));
-  return <Context.Provider value={{state,current,ready,persisted,change,add,switchTo,remove,setBackupKey}}>{children}</Context.Provider>;
+  const setStudentAccount: ContextValue["setStudentAccount"]=(id,key,home)=>setState(previous=>({
+    ...previous,profiles:previous.profiles.map(item=>item.id!==id ? item : {
+      ...item,studentKey:key,
+      progress:home ? {...item.progress,alias:home.alias,read:home.read,attempts:{...item.progress.attempts,...home.attempts}} : item.progress,
+    }),
+  }));
+  useEffect(()=>{
+    if(!ready||!current.studentKey)return;
+    let active=true;
+    const id=current.id,key=current.studentKey;
+    schoolApi<{result:StudentHome}>("student",{action:"student-home",key})
+      .then(({result})=>{if(active)setStudentAccount(id,key,result);}).catch(()=>{});
+    return()=>{active=false;};
+  },[current.id,current.studentKey,ready]);
+  return <Context.Provider value={{state,current,ready,persisted,change,add,switchTo,remove,setBackupKey,setStudentAccount}}>{children}</Context.Provider>;
 }
 export function useProgress() {
   const context = useContext(Context);

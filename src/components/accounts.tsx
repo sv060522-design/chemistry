@@ -4,12 +4,15 @@ import Link from "next/link";
 import { Award, BookOpen, CheckCircle2, Download, GraduationCap, KeyRound, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { lessons } from "../content/lessons";
-import { exercises } from "../content/tasks";
+import { publicExercises as exercises } from "../lib/task-index";
 import { checkAnswer, customAnswerField, type AnswerInput } from "../lib/answers";
 import { assignmentSchema, customSchema, newProgress, progressSchema, type CustomProblem, type SharedAssignment, type TeacherList } from "../lib/progress";
 import { useProgress } from "./progress-context";
 import { FieldInput } from "./practice";
 import { PageIntro } from "./ui";
+import { schoolApi } from "../lib/school-client";
+import type { StudentEntry } from "../lib/student";
+import { TeacherStudents, TeacherWrittenWork, WrittenSubmission } from "./student-cabinet";
 
 async function api<T>(data:object):Promise<T> {
   const response=await fetch("/api/classroom",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data),cache:"no-store"});
@@ -58,6 +61,7 @@ export function ProfilePage() {
   }
   return <>
     <PageIntro title="Мой прогресс" description="Завершённые уроки, результаты задач и достижения выбранного профиля." icon={UserRound}/>
+    <p className="profile-lesson-link"><Link className="button outline" href="/work">{current.studentKey?"Личные задания и работы":"Подключить ученический аккаунт"}</Link></p>
     {!persisted&&<p className="notice error" role="status">Браузер не разрешает сохранять данные на устройстве. Можно скачать экспорт.</p>}
     <div className="profile-stats">
       <div className="panel"><BookOpen/><strong>{read.length}<small> / {lessons.length}</small></strong><span>Уроки</span></div>
@@ -105,6 +109,9 @@ export function TeacherPage() {
   const [typed,setTyped]=useState("");
   const [visible,setVisible]=useState(false);
   const [assignments,setAssignments]=useState<TeacherList>([]);
+  const [students,setStudents]=useState<StudentEntry[]>([]);
+  const [studentId,setStudentId]=useState("");
+  const [reviewMode,setReviewMode]=useState<"auto"|"written">("auto");
   const [title,setTitle]=useState("");
   const [builtIn,setBuiltIn]=useState<string[]>([]);
   const [option,setOption]=useState("");
@@ -116,12 +123,15 @@ export function TeacherPage() {
   useEffect(()=>{
     if(!secret)return;
     let current=true;
-    api<{assignments:TeacherList}>({action:"teacher-list",key:secret}).then(value=>{if(current)setAssignments(value.assignments);}).catch(error=>{if(current)setStatus(errorText(error));});
+    Promise.all([api<{assignments:TeacherList}>({action:"teacher-list",key:secret}),
+      schoolApi<{result:StudentEntry[]}>("student",{action:"teacher-list-students",key:secret})])
+      .then(([value,accounts])=>{if(current){setAssignments(value.assignments);setStudents(accounts.result);}})
+      .catch(error=>{if(current)setStatus(errorText(error));});
     return ()=>{current=false;};
   },[secret]);
   function store(key:string) {
     setSecret(key);
-    setAssignments([]);
+    setAssignments([]);setStudents([]);setStudentId("");
     try{if(key)localStorage.setItem(teacherKeyName,key);else localStorage.removeItem(teacherKeyName);}catch{/* key remains available during this visit */}
   }
   async function act(work:()=>Promise<void>){
@@ -131,24 +141,25 @@ export function TeacherPage() {
   function addProblem(){
     const parsed=customSchema.safeParse(draft);
     if(!parsed.success)return setStatus("Заполни название, условие, ответ и решение в пределах указанных длин.");
-    if(checkAnswer(customAnswerField(parsed.data),{value:parsed.data.answer})!=="correct")return setStatus("Проверь запись формулы или минимальные коэффициенты уравнения.");
+    if(reviewMode==="auto"&&(!parsed.data.solution||checkAnswer(customAnswerField(parsed.data),{value:parsed.data.answer})!=="correct"))return setStatus("Проверь запись формулы или минимальные коэффициенты уравнения.");
     if(custom.length>=10)return setStatus("В одном варианте можно добавить до 10 собственных заданий.");
     setCustom([...custom,parsed.data]);setDraft(emptyProblem);setStatus("Собственное задание добавлено в черновик.");
   }
+  const available=exercises.filter(exercise=>!builtIn.includes(exercise.id)&&(reviewMode==="written"||!exercise.writtenOnly));
   function create(){
-    const parsed=assignmentSchema.safeParse({title,builtIn,custom});
+    const parsed=assignmentSchema.safeParse({title,builtIn,custom,reviewMode});
     if(!parsed.success)return setStatus("Укажи название и добавь хотя бы одну задачу.");
     void act(async()=>{
-      await api({action:"assign",key:secret,assignment:parsed.data});
+      await api({action:"assign",key:secret,assignment:parsed.data,studentId:studentId||undefined});
       setTitle("");setBuiltIn([]);setCustom([]);
-      setStatus("Вариант опубликован по закрытой ссылке.");
+      setStatus(studentId?"Вариант появился в личном кабинете ученика.":"Вариант опубликован по закрытой ссылке.");
       setAssignments((await api<{assignments:TeacherList}>({action:"teacher-list",key:secret})).assignments);
     });
   }
   return <>
-    <PageIntro title="Преподавательский кабинет" description="Создавай варианты из банка и своих задач. Ученик отправляет результат по ссылке, указывая псевдоним." icon={GraduationCap}/>
+    <PageIntro title="Преподавательский кабинет" description="Ученики, их прогресс, личные варианты и письменные работы в одном кабинете." icon={GraduationCap}/>
     {status&&<p className="notice" role="status">{status}</p>}
-    {!secret?<section className="panel form-panel calculate-panel"><h2>Вход в кабинет</h2><p>Кабинет защищён секретным ключом. У владельца ключа есть доступ только к вариантам и результатам этого кабинета.</p>
+    {!secret?<section className="panel form-panel calculate-panel"><h2>Вход в кабинет</h2><p>Секретный ключ действует как пароль. Он открывает только твоих учеников, их прогресс и работы.</p>
       <button className="button primary" disabled={busy} onClick={()=>void act(async()=>{store((await api<{key:string}>({action:"teacher"})).key);setVisible(true);setStatus("Кабинет создан. Сохрани ключ для входа с другого устройства.");})}><KeyRound size={18}/> Создать кабинет</button>
       <form className="inline-form" onSubmit={event=>{event.preventDefault();void act(async()=>{await api({action:"teacher-list",key:typed.trim()});store(typed.trim());setTyped("");});}}>
         <label>Секретный ключ<input value={typed} onChange={event=>setTyped(event.target.value)} maxLength={48} spellCheck={false} type="password" autoComplete="off"/></label><button className="button outline" disabled={busy||typed.trim().length!==48}>Войти</button>
@@ -157,21 +168,29 @@ export function TeacherPage() {
       <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");setVisible(false);setStatus("Вы вышли из кабинета на этом устройстве.");}}>Выйти</button></div></div>
         {visible&&<label>Секретный ключ<input readOnly value={secret} onFocus={event=>event.target.select()}/></label>}
       </section>
-      <div className="lab-columns profile-columns">
+      <TeacherStudents key={secret} secret={secret} students={students} onChange={setStudents} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
+      <TeacherWrittenWork key={secret} secret={secret}/>
+      <div className="lab-columns profile-columns section" id="new-assignment">
         <section className="panel form-panel"><h2>Новый вариант</h2>
+          <label>Кому назначить<select value={studentId} onChange={event=>setStudentId(event.target.value)}><option value="">Тем, у кого есть ссылка</option>{students.map(student=><option key={student.id} value={student.id}>{student.alias}</option>)}</select></label>
+          <label>Как проверять<select value={reviewMode} onChange={event=>{setReviewMode(event.target.value as "auto"|"written");setOption("");}}><option value="auto">Автоматически</option><option value="written">По фото или PDF</option></select></label>
           <label>Название варианта<input maxLength={100} value={title} onChange={event=>setTitle(event.target.value)} placeholder="Например, растворы · вариант 1"/></label>
-          <div className="inline-form"><label>Из банка<select value={option} onChange={event=>setOption(event.target.value)}><option value="">Выбери задачу</option>{exercises.filter(ex=>!builtIn.includes(ex.id)).map(ex=><option value={ex.id} key={ex.id}>{ex.title}</option>)}</select></label>
+          <div className="inline-form"><label>Из банка<select value={option} onChange={event=>setOption(event.target.value)}><option value="">Выбери задачу</option>{[
+            ["Длинные архивные задачи",available.filter(ex=>ex.writtenOnly)],
+            ["Тетрадь ХимЛаб 05",available.filter(ex=>ex.workbook)],
+            ["Остальной банк",available.filter(ex=>!ex.writtenOnly&&!ex.workbook)],
+          ].map(([label,group])=>typeof label==="string"&&Array.isArray(group)&&group.length?<optgroup key={label} label={label}>{group.map(ex=><option value={ex.id} key={ex.id}>{ex.title}</option>)}</optgroup>:null)}</select></label>
             <button className="button outline" disabled={!option||builtIn.length>=20} onClick={()=>{setBuiltIn([...builtIn,option]);setOption("");}}>Добавить</button></div>
           <ul className="draft-list">{builtIn.map(id=><li key={id}>{exercises.find(item=>item.id===id)?.title}<button aria-label={`Убрать задачу ${exercises.find(item=>item.id===id)?.title}`} className="text-link" onClick={()=>setBuiltIn(builtIn.filter(item=>item!==id))}>Убрать</button></li>)}
             {custom.map((problem,index)=><li key={index}>{problem.title}<button aria-label={`Убрать задачу ${problem.title}`} className="text-link" onClick={()=>setCustom(custom.filter((_,offset)=>offset!==index))}>Убрать</button></li>)}</ul>
           <button className="button primary" disabled={busy||!title.trim()||!builtIn.length&&!custom.length} onClick={create}>Создать вариант</button>
         </section>
-        <section className="panel form-panel"><h2>Своя задача</h2><p>Тип ответа определяет проверку. Для формул важен регистр символов, для уравнений — минимальные коэффициенты.</p>
+        <section className="panel form-panel"><h2>Своя задача</h2><p>{reviewMode==="written"?"Опиши, какие пункты нужно оформить письменно. Разбор можно добавить для выдачи после проверки.":"Для формул важен регистр символов, для уравнений — минимальные коэффициенты."}</p>
           <form onSubmit={event=>{event.preventDefault();addProblem();}}>
           <label>Название задачи<input maxLength={100} value={draft.title} onChange={event=>setDraft({...draft,title:event.target.value})}/></label>
           <label>Условие<textarea maxLength={1200} value={draft.prompt} onChange={event=>setDraft({...draft,prompt:event.target.value})}/></label>
-          <label>Тип ответа<select value={draft.kind} onChange={event=>setDraft({...draft,kind:event.target.value as CustomProblem["kind"]})}><option value="words">Короткий текст</option><option value="formula">Химическая формула</option><option value="equation">Химическое уравнение</option></select></label>
-          <label>Верный ответ<input maxLength={160} value={draft.answer} onChange={event=>setDraft({...draft,answer:event.target.value})}/></label>
+          {reviewMode==="auto"&&<><label>Тип ответа<select value={draft.kind} onChange={event=>setDraft({...draft,kind:event.target.value as CustomProblem["kind"]})}><option value="words">Короткий текст</option><option value="formula">Химическая формула</option><option value="equation">Химическое уравнение</option></select></label>
+          <label>Верный ответ<input maxLength={160} value={draft.answer} onChange={event=>setDraft({...draft,answer:event.target.value})}/></label></>}
           <label>Решение<textarea maxLength={1400} value={draft.solution} onChange={event=>setDraft({...draft,solution:event.target.value})}/></label>
           <button className="button outline">Добавить свою задачу</button></form>
         </section>
@@ -188,29 +207,37 @@ export function TeacherPage() {
 
 type Review = {correct:number;total:number;review:{title:string;correct:boolean;solution:string[];error:string}[]};
 export function AssignmentPage({code}:{code:string}) {
-  const {current}=useProgress();
+  const {current,ready}=useProgress();
   const [assignment,setAssignment]=useState<SharedAssignment>();
   const [error,setError]=useState("");
   const [answers,setAnswers]=useState<AnswerInput[][]>([]);
   const [alias,setAlias]=useState("");
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState<Review>();
-  useEffect(()=>{let active=true;api<{assignment:SharedAssignment}>({action:"open",code}).then(value=>{if(active)setAssignment(value.assignment);}).catch(reason=>{if(active)setError(errorText(reason));});return()=>{active=false;};},[code]);
+  useEffect(()=>{if(!ready)return;let active=true;setError("");setAssignment(undefined);
+    api<{assignment:SharedAssignment}>({action:"open",code,studentKey:current.studentKey}).then(value=>{if(active)setAssignment(value.assignment);})
+      .catch(reason=>{if(active)setError(errorText(reason));});return()=>{active=false;};
+  },[code,current.studentKey,ready]);
   async function submit() {
     setBusy(true);setError("");
     try{
       const payload=assignment!.problems.map((problem,i)=>problem.fields.map((_,j)=>answers[i]?.[j] ?? {value:""}));
-      setResult(await api<Review>({action:"submit",code,alias:alias.trim()||current.progress.alias,answers:payload}));
+      setResult(await api<Review>({action:"submit",code,studentKey:current.studentKey,alias:alias.trim()||current.progress.alias,answers:payload}));
     }catch(reason){setError(errorText(reason));}finally{setBusy(false);}
   }
-  return <div className="reading"><PageIntro title={assignment?.title ?? "Вариант преподавателя"} description="Результат и псевдоним будут видны владельцу варианта после отправки." icon={GraduationCap}/>
-    {error&&<p className="notice error" role="status">{error}</p>}
+  return <div className="reading"><PageIntro title={assignment?.title ?? "Вариант преподавателя"} description={assignment?.reviewMode==="written"?"Решение на бумаге с проверкой преподавателем.":"Результат и псевдоним будут видны владельцу варианта после отправки."} icon={GraduationCap}/>
+    {error&&<p className="notice error" role="status">{error} {!current.studentKey&&<Link className="text-link" href="/work">Ученический вход</Link>}</p>}
     {!assignment&&!error&&<p role="status">Загружаем вариант…</p>}
     {result&&<p className="notice good" role="status">Отправлено. Верных ответов: {result.correct} из {result.total}.</p>}
-    {assignment&&<form className="variant" onSubmit={event=>{event.preventDefault();if(!result)void submit();}}>
+    {assignment?.reviewMode==="written"&&<div className="work-stack">
+      <div className="notice">Оформи ход решения на бумаге. Авторский разбор откроется после проверки преподавателем.</div>
+      {assignment.problems.map((problem,index)=><section className="panel form-panel" key={problem.id}><h2>{index+1}. {problem.title}</h2><p className="multiline">{problem.prompt}</p></section>)}
+      <WrittenSubmission code={code}/>
+    </div>}
+    {assignment?.reviewMode==="auto"&&<form className="variant" onSubmit={event=>{event.preventDefault();if(!result)void submit();}}>
       {assignment.problems.map((problem,index)=><section className="panel form-panel" key={problem.id}><h2>{index+1}. {problem.title}</h2><p>{problem.prompt}</p>
         <div className="answer-grid">{problem.fields.map((field,j)=><FieldInput key={j} field={field} id={`shared-${index}-${j}`} value={answers[index]?.[j]} disabled={!!result} onChange={next=>setAnswers(previous=>{const copy=[...previous];copy[index]=[...(copy[index]??[])];copy[index][j]=next;return copy;})}/>)}</div>
-        {result&&<details className="disclosure"><summary>{result.review[index].correct?"Верно. Смотреть решение":"Есть ошибка. Смотреть решение"}</summary><ol>{result.review[index].solution.map((step,j)=><li key={j}>{step}</li>)}</ol><p>{result.review[index].error}</p></details>}
+        {result&&<details className="disclosure"><summary>{result.review[index].correct?"Верно. Смотреть решение":"Есть ошибка. Что перепроверить"}</summary><ol>{result.review[index].solution.map((step,j)=><li key={j}>{step}</li>)}</ol><p>{result.review[index].error}</p></details>}
       </section>)}
       {!result&&<div className="panel form-panel"><label>Псевдоним для преподавателя<input value={alias} onChange={event=>setAlias(event.target.value)} maxLength={24} placeholder={current.progress.alias}/></label><button className="button primary" disabled={busy}>Отправить ответы</button></div>}
     </form>}

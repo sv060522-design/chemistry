@@ -3,8 +3,11 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Atom, BookOpen, Check, CheckCircle2, ChevronRight, Clock3, FlaskConical, Lightbulb, Target, Trophy } from "lucide-react";
+import { useState } from "react";
 import { lessonById, lessons, modules, type Lesson } from "../content/lessons";
-import { archives, exercises } from "../content/tasks";
+import { archives } from "../content/task-types";
+import { publicExercises as exercises } from "../lib/task-index";
+import { schoolApi, schoolError } from "../lib/school-client";
 import { useProgress } from "./progress-context";
 import { LessonCard, PageIntro, SourceNotice, moduleMeta, toolCatalog } from "./ui";
 
@@ -52,7 +55,7 @@ export function Overview() {
         </div>
       </section>
     </div>
-    <section className="olymp-callout panel"><span className="icon-tile orange"><Trophy size={24}/></span><div><h2>Подготовка к муниципальному этапу</h2><p>Москва и Московская область, 2025/26. Решай по шагам, затем сравни с разбором.</p></div><Link className="button outline" href="/olympiad">К олимпиадным задачам</Link></section>
+    <section className="olymp-callout panel"><span className="icon-tile orange"><Trophy size={24}/></span><div><h2>Подготовка к муниципальному этапу</h2><p>Архивные варианты для 7–8 классов. Решай короткие задания онлайн, длинные — на бумаге.</p></div><Link className="button outline" href="/olympiad">К олимпиадным задачам</Link></section>
   </>;
 }
 
@@ -69,6 +72,9 @@ export function CourseIndex() {
 }
 
 const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}> = {
+  "sulfur-oxygen":{label:"Кислород и сера образуют разные простые вещества",nodes:["O—O · O₂","O₃ · озон","S₈ · кольцо"],separator:"·"},
+  halogens:{label:"Как различают галогениды серебра",nodes:["AgCl · белый","AgBr · кремовый","AgI · жёлтый"],separator:"·"},
+  "noble-gases":{label:"Плотность при одинаковых температуре и давлении",nodes:["He · 4 г/моль","Ne · 20 г/моль","Ar · 40 г/моль"]},
   start:{label:"Состояния воды",nodes:["H₂O · лёд","H₂O · жидкость","H₂O · пар"]},
   atoms:{label:"Из чего состоит атом",nodes:["Ядро: p⁺ и n⁰","Электронная оболочка: e⁻"],separator:"+"},
   periodic:{label:"Элементы группы 2 сверху вниз",nodes:["Be · Z = 4","Mg · Z = 12","Ca · Z = 20"]},
@@ -91,11 +97,22 @@ const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}>
 const lessonLinks: Record<string,string> = {start:"demo",atoms:"table",periodic:"table",formulas:"formula",equations:"reaction",mass:"calculator",mole:"calculator",stoich:"calculator",solutions:"demo",redox:"reaction",gases:"calculator"};
 export function LessonPage({id}:{id:string}) {
   const {current,change} = useProgress();
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
   const lesson = lessonById.get(id)!;
   const meta = moduleMeta[lesson.module];
   const done = current.progress.read.includes(id);
   const next = lessons[lessons.findIndex(item => item.id===id)+1];
   const art = diagrams[lesson.id];
+  async function toggleRead(){
+    setSaving(true);setError("");
+    try{
+      if(current.studentKey)await schoolApi("student",{action:"lesson",key:current.studentKey,lesson:id,read:!done});
+      change(progress=>({...progress,read:done ? progress.read.filter(item=>item!==id) : [...new Set([...progress.read,id])]}));
+    }catch(reason){setError(schoolError(reason));}
+    finally{setSaving(false);}
+  }
+
   return <div className="reading">
     <nav className="breadcrumb"><Link href="/course">Курс</Link><ChevronRight size={14}/><Link href={`/course#${lesson.module}`}>{meta.title}</Link></nav>
     <PageIntro title={lesson.title} description={lesson.intro} icon={BookOpen}/>
@@ -109,8 +126,9 @@ export function LessonPage({id}:{id:string}) {
       <div className="mistake"><Lightbulb size={20}/><div><strong>Частая ошибка</strong><p>{lesson.mistake}</p></div></div>
       {lesson.source && <SourceNotice>{lesson.source} <Link href="/sources">О материалах курса</Link>.</SourceNotice>}
     </div>
+    {error&&<p role="status" className="notice error">{error}</p>}
     <div className="actions lesson-actions">
-      <button className={`button ${done?"outline":"primary"}`} onClick={()=>change(progress=>({...progress,read:done ? progress.read.filter(item=>item!==id) : [...new Set([...progress.read,id])]}))}><Check size={18}/>{done?"Урок завершён":"Отметить как изученное"}</button>
+      <button className={`button ${done?"outline":"primary"}`} disabled={saving} onClick={()=>void toggleRead()}><Check size={18}/>{done?"Урок завершён":"Отметить как изученное"}</button>
       <Link className="button outline" href={`/practice?topic=${id}&mode=study`}>Задания к уроку</Link>
       {lessonLinks[id] && <Link className="button outline" href={`/lab/${lessonLinks[id]}`}>Открыть инструмент</Link>}
       {next && <Link className="text-link" href={`/course/${next.id}`}>Следующий урок</Link>}
@@ -121,8 +139,8 @@ export function LessonPage({id}:{id:string}) {
 export function SourcesPage() {
   return <div className="reading"><PageIntro title="Источники" description="По каким материалам подготовлены уроки, справочник и олимпиадные тренировки."/>
     <div className="panel lesson-body">
-      <section><h2>Олимпиадные материалы</h2><p>Тренировочные задания основаны на муниципальном этапе ВсОШ по химии для 7–8 классов за 2025/26. На карточках указан номер первоисточника. Некоторые примеры разбиты на отдельные шаги или охватывают часть исходного вопроса.</p>
-      {Object.values(archives).map(item=><div className="source-row" key={item.area}><strong>{item.area}</strong><a href={item.tasks} target="_blank" rel="noreferrer">Задания</a><a href={item.solutions} target="_blank" rel="noreferrer">Решения</a></div>)}</section>
+      <section><h2>Олимпиадные материалы</h2><p>Карточки архивных задач содержат учебный год и номер первоисточника. Некоторые задания адаптированы для тренировки. Программа 05 — отдельная авторская тетрадь ХимЛаб.</p><Link className="text-link" href="/practice?source=workbook">Упражнения из тетради 05</Link>
+      {Object.values(archives).map(item=><div className="source-row" key={item.area}><strong>{item.area||"Регион не указан в PDF"} · {item.year}</strong>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
       <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p></section>
       <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
     </div></div>;

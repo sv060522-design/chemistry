@@ -1,3 +1,5 @@
+import { elementLessons } from "./element-lessons";
+
 export const modules = [
   { id: "basics", title: "Вещество и атом", subtitle: "Фундамент курса", color: "violet" },
   { id: "language", title: "Язык химии", subtitle: "Формулы, массы и реакции", color: "blue" },
@@ -253,5 +255,6 @@ export const lessons: Lesson[] = [
     example:{question:"Сколько молей газа в 10,0 л при 27 °C и 2,00 атм?",steps:["T = 300,15 К. Берём R в л·атм/(моль·К).","n = 2,00 × 10,0/(0,08206 × 300,15) моль.","Получаем примерно 0,812 моль."]},
     mistake:"Подстановка 27 вместо 300,15 даёт ошибку больше чем в десять раз.",
   },
+  ...elementLessons,
 ];
 export const lessonById = new Map(lessons.map(lesson => [lesson.id, lesson]));

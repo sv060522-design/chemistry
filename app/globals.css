@@ -217,3 +217,16 @@ input[type="checkbox"]{width:17px;min-height:0;height:17px;accent-color:#6445d5}
   .filters{grid-template-columns:1fr}.inline-form{grid-template-columns:1fr}.inline-form .button{justify-self:start}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+.multiline{white-space:pre-line;overflow-wrap:anywhere}
+.work-stack,.work-file-picker{display:grid;gap:10px}
+.work-files:empty,.work-files:not(:has(button,p)){display:none}
+.work-review form{margin-top:12px}
+.work-review textarea{min-height:110px}
+.history-item{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:.86rem}
+.history-item summary{cursor:pointer;line-height:1.55}.history-item summary small{display:block;color:var(--muted)}
+.history-item ul{padding-left:17px;margin:6px 0 2px;color:var(--muted);overflow-wrap:anywhere}
+.profile-lesson-link{margin-bottom:13px}
+.camera-upload{display:none}
+@media (max-width:820px){.camera-upload{display:inline-flex}}
+.workbook-filter{margin-bottom:13px}
