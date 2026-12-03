@@ -17,9 +17,10 @@ export const mainNav = [
   {href:"/lab",label:"Лаборатория",icon:FlaskConical},
 ];
 export const accountNav = [
+  {href:"/accounts",label:"Мои кабинеты",icon:LibraryBig},
   {href:"/profile",label:"Мой прогресс",icon:UserRound},
   {href:"/work",label:"Мои задания",icon:ClipboardList},
-  {href:"/teacher",label:"Преподавателю",icon:GraduationCap},
+  {href:"/teacher",label:"Кабинет преподавателя",icon:GraduationCap},
 ];
 export const moduleIcons = {basics:Atom,language:Orbit,calculations:Sigma,inorganic:FlaskConical,advanced:Trophy};
 export const moduleMeta = Object.fromEntries(modules.map(module => [module.id,module])) as Record<Lesson["module"],(typeof modules)[number]>;

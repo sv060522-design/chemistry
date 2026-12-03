@@ -1,3 +1,4 @@
+import { materialsLessons } from "./materials-lessons";
 import { elementLessons } from "./element-lessons";
 
 export const modules = [
@@ -256,5 +257,6 @@ export const lessons: Lesson[] = [
     mistake:"Подстановка 27 вместо 300,15 даёт ошибку больше чем в десять раз.",
   },
   ...elementLessons,
+  ...materialsLessons,
 ];
 export const lessonById = new Map(lessons.map(lesson => [lesson.id, lesson]));

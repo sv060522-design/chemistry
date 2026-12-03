@@ -103,11 +103,17 @@ export function ProfilePage() {
 }
 
 const emptyProblem:CustomProblem={title:"",prompt:"",answer:"",kind:"words",hint:"",solution:""};
-const teacherKeyName="chemistry.school.teacher.v1";
 export function TeacherPage() {
-  const [secret,setSecret]=useState("");
+  const {ready,teacherKey,saveTeacherKey}=useProgress();
+  const [created,setCreated]=useState("");
+  if(!ready)return <p role="status">Открываем кабинет преподавателя…</p>;
+  return <TeacherWorkspace key={teacherKey} secret={teacherKey} created={!!created&&created===teacherKey} store={(key,fresh=false)=>{
+    setCreated(fresh?key:"");saveTeacherKey(key);
+  }}/>;
+}
+function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;store:(key:string,fresh?:boolean)=>void}) {
   const [typed,setTyped]=useState("");
-  const [visible,setVisible]=useState(false);
+  const [visible,setVisible]=useState(created);
   const [assignments,setAssignments]=useState<TeacherList>([]);
   const [students,setStudents]=useState<StudentEntry[]>([]);
   const [studentId,setStudentId]=useState("");
@@ -117,9 +123,8 @@ export function TeacherPage() {
   const [option,setOption]=useState("");
   const [custom,setCustom]=useState<CustomProblem[]>([]);
   const [draft,setDraft]=useState(emptyProblem);
-  const [status,setStatus]=useState("");
+  const [status,setStatus]=useState(created?"Кабинет создан. Сохрани ключ для входа с другого устройства.":"");
   const [busy,setBusy]=useState(false);
-  useEffect(()=>{try{setSecret(localStorage.getItem(teacherKeyName) ?? "");}catch{/* optional browser storage */}},[]);
   useEffect(()=>{
     if(!secret)return;
     let current=true;
@@ -132,11 +137,6 @@ export function TeacherPage() {
       .catch(error=>{if(current)setStatus(errorText(error));});
     return ()=>{current=false;};
   },[secret]);
-  function store(key:string) {
-    setSecret(key);
-    setAssignments([]);setStudents([]);setStudentId("");
-    try{if(key)localStorage.setItem(teacherKeyName,key);else localStorage.removeItem(teacherKeyName);}catch{/* key remains available during this visit */}
-  }
   async function act(work:()=>Promise<void>){
     setStatus("");setBusy(true);
     try{await work();}catch(error){setStatus(errorText(error));}finally{setBusy(false);}
@@ -163,12 +163,12 @@ export function TeacherPage() {
     <PageIntro title="Преподавательский кабинет" description="Ученики, их прогресс, личные варианты и письменные работы в одном кабинете." icon={GraduationCap}/>
     {status&&<p className="notice" role="status">{status}</p>}
     {!secret?<section className="panel form-panel calculate-panel"><h2>Вход в кабинет</h2><p>Секретный ключ действует как пароль. Он открывает только твоих учеников, их прогресс и работы.</p>
-      <button className="button primary" disabled={busy} onClick={()=>void act(async()=>{store((await api<{key:string}>({action:"teacher"})).key);setVisible(true);setStatus("Кабинет создан. Сохрани ключ для входа с другого устройства.");})}><KeyRound size={18}/> Создать кабинет</button>
+      <button className="button primary" disabled={busy} onClick={()=>void act(async()=>{store((await api<{key:string}>({action:"teacher"})).key,true);})}><KeyRound size={18}/> Создать кабинет</button>
       <form className="inline-form" onSubmit={event=>{event.preventDefault();void act(async()=>{await api({action:"teacher-list",key:typed.trim()});store(typed.trim());setTyped("");});}}>
         <label>Секретный ключ<input value={typed} onChange={event=>setTyped(event.target.value)} maxLength={48} spellCheck={false} type="password" autoComplete="off"/></label><button className="button outline" disabled={busy||typed.trim().length!==48}>Войти</button>
       </form>
     </section>:<>
-      <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");setVisible(false);setStatus("Вы вышли из кабинета на этом устройстве.");}}>Выйти</button></div></div>
+      <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");setVisible(false);setStatus("Вы вышли из кабинета на этом устройстве.");}}>Выйти из кабинета преподавателя</button></div></div>
         {visible&&<label>Секретный ключ<input readOnly value={secret} onFocus={event=>event.target.select()}/></label>}
       </section>
       <TeacherStudents key={secret} secret={secret} students={students} onChange={setStudents} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
@@ -210,17 +210,17 @@ export function TeacherPage() {
 
 type Review = {correct:number;total:number;review:{title:string;correct:boolean;solution:string[];error:string}[]};
 export function AssignmentPage({code}:{code:string}) {
-  const {current,ready}=useProgress();
+  const {current,ready,role,selectRole}=useProgress();
   const [assignment,setAssignment]=useState<SharedAssignment>();
   const [error,setError]=useState("");
   const [answers,setAnswers]=useState<AnswerInput[][]>([]);
   const [alias,setAlias]=useState("");
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState<Review>();
-  useEffect(()=>{if(!ready)return;let active=true;setError("");setAssignment(undefined);
+  useEffect(()=>{if(!ready||role==="teacher")return;let active=true;setError("");setAssignment(undefined);
     api<{assignment:SharedAssignment}>({action:"open",code,studentKey:current.studentKey}).then(value=>{if(active)setAssignment(value.assignment);})
       .catch(reason=>{if(active)setError(errorText(reason));});return()=>{active=false;};
-  },[code,current.studentKey,ready]);
+  },[code,current.studentKey,ready,role]);
   async function submit() {
     setBusy(true);setError("");
     try{
@@ -228,6 +228,9 @@ export function AssignmentPage({code}:{code:string}) {
       setResult(await api<Review>({action:"submit",code,studentKey:current.studentKey,alias:alias.trim()||current.progress.alias,answers:payload}));
     }catch(reason){setError(errorText(reason));}finally{setBusy(false);}
   }
+  if(ready&&role==="teacher")return <div className="reading"><PageIntro title="Вариант для ученика" description="Сейчас открыт кабинет преподавателя. Отправленные ответы будут записаны от имени ученика, которого ты выберешь."/>
+    <Link className="button outline" href="/accounts">Выбрать кабинет</Link>{" "}
+    <button className="button primary" onClick={()=>selectRole("student")}>Открыть вариант как ученик</button></div>;
   return <div className="reading"><PageIntro title={assignment?.title ?? "Вариант преподавателя"} description={assignment?.reviewMode==="written"?"Решение на бумаге с проверкой преподавателем.":"Результат и псевдоним будут видны владельцу варианта после отправки."} icon={GraduationCap}/>
     {error&&<p className="notice error" role="status">{error} {!current.studentKey&&<Link className="text-link" href="/work">Ученический вход</Link>}</p>}
     {!assignment&&!error&&<p role="status">Загружаем вариант…</p>}

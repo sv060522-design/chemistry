@@ -182,7 +182,7 @@ export function StudentCabinet() {
       <section className="panel form-panel">
         <div className="section-heading"><h2>{home?.alias??current.progress.alias}</h2><div className="actions">
           <button type="button" className="button outline" disabled={busy} onClick={()=>void perform(async()=>{const [student,work]=await refresh(key);setHome(student.result);setAlias(student.result.alias);setWorks(work.works);})}>Обновить</button>
-          <button type="button" className="button outline" onClick={()=>{setStudentAccount(current.id);setHome(undefined);setWorks([]);setAlias("");setStatus("Выход выполнен на этом устройстве.");}}>Выйти</button>
+          <button type="button" className="button outline" onClick={()=>{setStudentAccount(current.id);setHome(undefined);setWorks([]);setAlias("");setStatus("Выход выполнен на этом устройстве.");}}>Выйти из кабинета ученика</button>
         </div></div>
         <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(async()=>{
           await schoolApi("student",{action:"student-name",key,alias:alias.trim()});
@@ -246,7 +246,7 @@ export function TeacherStudents({secret,students,onChange,onAssign}:{secret:stri
     {status&&<p role="status" className="notice">{status}</p>}
     {!!students.length&&<div className="actions">{students.map(student=><button type="button" className={`button ${active?.id===student.id?"primary":"outline"}`} key={student.id} disabled={busy} onClick={()=>void perform(()=>view(student.id))}>{student.alias}</button>)}</div>}
     {active&&<div className="work-stack">
-      <div className="section-heading"><div><h3>{active.alias}</h3><p>{active.read.length} из {lessons.length} уроков прочитано · {Object.values(active.attempts).filter(item=>item.right).length} задач решено</p></div><button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button></div>
+      <div className="section-heading"><div><h3>{active.alias}</h3><p>Прочитано уроков · {active.read.length} из {lessons.length}. Решено задач · {Object.values(active.attempts).filter(item=>item.right).length}</p></div><button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button></div>
       <details className="disclosure"><summary>Прочитанные уроки</summary>
         {active.read.length?<ul>{active.read.map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
       </details>

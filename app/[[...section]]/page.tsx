@@ -4,13 +4,14 @@ import type { Metadata } from "next";
 import { AssignmentPage, ProfilePage, TeacherPage } from "../../src/components/accounts";
 import { CourseIndex, LessonPage, Overview, SourcesPage } from "../../src/components/course";
 import { LabIndex, ToolPage } from "../../src/components/lab";
+import { CabinetsPage } from "../../src/components/cabinets";
 import { StudentCabinet } from "../../src/components/student-cabinet";
 import { PracticePage } from "../../src/components/practice";
 import { toolCatalog } from "../../src/components/ui";
 import { lessons, lessonById } from "../../src/content/lessons";
 
 type Props = {params:Promise<{section?:string[]}>};
-const pages:Record<string,string>={course:"Курс химии",practice:"Задачи по химии",olympiad:"Олимпиадная подготовка",lab:"Лаборатория",profile:"Мой прогресс",work:"Ученический кабинет",teacher:"Преподавательский кабинет",sources:"Источники"};
+const pages:Record<string,string>={accounts:"Мои кабинеты",course:"Курс химии",practice:"Задачи по химии",olympiad:"Олимпиадная подготовка",lab:"Лаборатория",profile:"Мой прогресс",work:"Ученический кабинет",teacher:"Преподавательский кабинет",sources:"Источники"};
 
 export function generateStaticParams() {
   return [{section:[]},...Object.keys(pages).map(part=>({section:[part]})),
@@ -37,6 +38,7 @@ export default async function Page({params}:Props) {
   if(section==="course")return <CourseIndex/>;
   if(section==="lab")return <LabIndex/>;
   if(section==="practice"||section==="olympiad")return <Suspense fallback={<p>Загружаем подборку…</p>}><PracticePage olympiad={section==="olympiad"}/></Suspense>;
+  if(section==="accounts")return <CabinetsPage/>;
   if(section==="profile")return <ProfilePage/>;
   if(section==="work")return <StudentCabinet/>;
   if(section==="teacher")return <TeacherPage/>;

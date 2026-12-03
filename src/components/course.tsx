@@ -72,6 +72,10 @@ export function CourseIndex() {
 }
 
 const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}> = {
+  "separate-mixtures":{label:"Путь соли через фильтр",nodes:["Песок и раствор соли","Песок на фильтре","Раствор соли в фильтрате"],separator:"·"},
+  "solubility-curves":{label:"Охлаждение при неизменной массе воды",nodes:["35 г соли в растворе","15 г остаются в растворе","20 г переходят в кристаллы"],separator:"·"},
+  "crystal-hydrates":{label:"Масса одного моля медного купороса",nodes:["160 г CuSO₄","90 г воды","250 г кристаллогидрата"],separator:"·"},
+  aluminium:{label:"Почему растворяется гидроксид алюминия",nodes:["В кислоте · Al³⁺","Al(OH)₃","В избытке щёлочи · [Al(OH)₄]⁻"],separator:"·"},
   "sulfur-oxygen":{label:"Кислород и сера образуют разные простые вещества",nodes:["O—O · O₂","O₃ · озон","S₈ · кольцо"],separator:"·"},
   halogens:{label:"Как различают галогениды серебра",nodes:["AgCl · белый","AgBr · кремовый","AgI · жёлтый"],separator:"·"},
   "noble-gases":{label:"Плотность при одинаковых температуре и давлении",nodes:["He · 4 г/моль","Ne · 20 г/моль","Ar · 40 г/моль"]},
@@ -96,7 +100,7 @@ const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}>
 };
 const lessonLinks: Record<string,string> = {start:"demo",atoms:"table",periodic:"table",formulas:"formula",equations:"reaction",mass:"calculator",mole:"calculator",stoich:"calculator",solutions:"demo",redox:"reaction",gases:"calculator"};
 export function LessonPage({id}:{id:string}) {
-  const {current,change} = useProgress();
+  const {current,change,ready} = useProgress();
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState("");
   const lesson = lessonById.get(id)!;
@@ -128,7 +132,7 @@ export function LessonPage({id}:{id:string}) {
     </div>
     {error&&<p role="status" className="notice error">{error}</p>}
     <div className="actions lesson-actions">
-      <button className={`button ${done?"outline":"primary"}`} disabled={saving} onClick={()=>void toggleRead()}><Check size={18}/>{done?"Урок завершён":"Отметить как изученное"}</button>
+      <button className={`button ${done?"outline":"primary"}`} disabled={!ready||saving} onClick={()=>void toggleRead()}><Check size={18}/>{done?"Урок завершён":"Отметить как изученное"}</button>
       <Link className="button outline" href={`/practice?topic=${id}&mode=study`}>Задания к уроку</Link>
       {lessonLinks[id] && <Link className="button outline" href={`/lab/${lessonLinks[id]}`}>Открыть инструмент</Link>}
       {next && <Link className="text-link" href={`/course/${next.id}`}>Следующий урок</Link>}
@@ -140,7 +144,7 @@ export function SourcesPage() {
   return <div className="reading"><PageIntro title="Источники" description="По каким материалам подготовлены уроки, справочник и олимпиадные тренировки."/>
     <div className="panel lesson-body">
       <section><h2>Олимпиадные материалы</h2><p>Карточки архивных задач содержат учебный год и номер первоисточника. Некоторые задания адаптированы для тренировки. Программа 05 — отдельная авторская тетрадь ХимЛаб.</p><Link className="text-link" href="/practice?source=workbook">Упражнения из тетради 05</Link>
-      {Object.values(archives).map(item=><div className="source-row" key={item.area}><strong>{item.area||"Регион не указан в PDF"} · {item.year}</strong>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
+      {Object.values(archives).map(item=><div className="source-row" key={item.tasks}><strong>{item.area||"Регион не указан в PDF"} · {item.year}</strong>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
       <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p></section>
       <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
     </div></div>;

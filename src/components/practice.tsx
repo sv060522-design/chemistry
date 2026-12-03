@@ -65,7 +65,7 @@ function Solution({solution}:{solution:NonNullable<PracticeResult["solution"]>})
   </div>;
 }
 function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>void}) {
-  const {current,change}=useProgress();
+  const {current,change,ready,role}=useProgress();
   const [values,setValues]=useState<AnswerInput[]>([]);
   const [feedback,setFeedback]=useState<PracticeResult>();
   const [hints,setHints]=useState(0);
@@ -87,17 +87,17 @@ function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>vo
     {exercise.writtenOnly ? <div className="notice"><strong>Что должно быть в тетради</strong><p>Запиши данные, формулы или уравнения, вычисления с единицами и итог. Если преподаватель назначил эту задачу, приложи страницы в своём варианте.</p><Link className="text-link" href="/work">Мои задания и работы</Link></div> :
     <form onSubmit={event=>{event.preventDefault();void check();}}>
       <div className="answer-grid">{exercise.fields.map((field,index)=><FieldInput key={index} id={`answer-${index}`} field={{...field,unit:exercise.units[index]}} value={values[index]} disabled={busy} feedback={feedback?.marks[index]} onChange={next=>setValues(previous=>{const copy=[...previous];copy[index]=next;return copy;})}/>)}</div>
-      <div className="actions"><button className="button primary" disabled={busy} type="submit"><CheckCircle2 size={18}/>{busy?"Проверяем…":"Проверить ответ"}</button>
+      <div className="actions"><button className="button primary" disabled={!ready||busy} type="submit"><CheckCircle2 size={18}/>{busy?"Проверяем…":"Проверить ответ"}</button>
         {feedback&&hints<feedback.hints.length&&<button className="button outline" type="button" onClick={()=>setHints(hints+1)}><Lightbulb size={17}/>{hints?"Следующая подсказка":"Подсказка"}</button>}</div>
     </form>}
     {error&&<p role="status" className="notice error">{error}</p>}
-    {feedback&&<p role="status" className={feedback.correct?"notice good":"notice"}>{feedback.correct?"Верно! Результат сохранён.":"В полях указано, что нужно перепроверить."}</p>}
+    {feedback&&<p role="status" className={feedback.correct?"notice good":"notice"}>{feedback.correct?(role==="teacher"?"Верно! Пробный ответ проверен.":"Верно! Результат сохранён."):"В полях указано, что нужно перепроверить."}</p>}
     {!!hints&&feedback&&<div className="hint-list"><strong>Подсказки</strong><ol>{feedback.hints.slice(0,hints).map((hint,index)=><li key={index}>{hint}</li>)}</ol></div>}
     {feedback?.solution&&<Solution solution={feedback.solution}/>}
   </section>;
 }
 function Variant({list,mode,onBack}:{list:PublicExercise[];mode:Mode;onBack:()=>void}) {
-  const {change,current}=useProgress();
+  const {change,current,ready,role}=useProgress();
   const [answers,setAnswers]=useState<AnswerInput[][]>([]);
   const [summary,setSummary]=useState<PracticeResult[]>();
   const [error,setError]=useState("");
@@ -121,14 +121,14 @@ function Variant({list,mode,onBack}:{list:PublicExercise[];mode:Mode;onBack:()=>
   }
   return <div className="variant">
     <div className="section-heading"><h2>{mode==="test"?"Контрольная работа":"Случайный вариант"}</h2><button className="text-link" onClick={onBack}>К выбору режима</button></div>
-    {summary && <div className="notice good" role="status">Верных задач: {solved} из {list.length}. Результат сохранён.</div>}
+    {summary && <div className="notice good" role="status">Верных задач: {solved} из {list.length}. {role==="teacher"?"Пробный вариант проверен.":"Результат сохранён."}</div>}
     <form onSubmit={event=>{event.preventDefault();void submit();}}>
       {list.map((exercise,index)=><section className="panel exercise-detail" key={exercise.id}><h3>{index+1}. {exercise.title}</h3><p className="multiline">{exercise.prompt}</p>
         <div className="answer-grid">{exercise.fields.map((field,fieldIndex)=><FieldInput key={fieldIndex} id={`variant-${index}-${fieldIndex}`} field={{...field,unit:exercise.units[fieldIndex]}} value={answers[index]?.[fieldIndex]} disabled={busy||!!summary} feedback={summary?.[index]?.marks[fieldIndex]} onChange={next=>setAnswers(previous=>{const copy=[...previous];copy[index]=[...(copy[index]??[])];copy[index][fieldIndex]=next;return copy;})}/>)}</div>
         {summary?.[index]?.solution&&<details className="disclosure"><summary>Ответ и решение</summary><Solution solution={summary[index].solution}/></details>}
       </section>)}
       {error&&<p role="status" className="notice error">{error}</p>}
-      {!summary&&<button className="button primary" disabled={busy} type="submit">Сдать вариант</button>}
+      {!summary&&<button className="button primary" disabled={!ready||busy} type="submit">Сдать вариант</button>}
     </form>
   </div>;
 }

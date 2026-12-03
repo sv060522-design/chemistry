@@ -134,3 +134,29 @@ test("calculations in the December sources agree with independent formulas and b
   assert.equal(Math.round(36*(1.783 - 32/22.4)/(32/22.4-1)),30);
   assert.ok(checkEquation("Cu2(OH)2CO3 → 2CuO + H2O + CO2").balanced);
 });
+
+test("materials exercises obey mass balances, hydrate ratios and molecular stoichiometry",()=>{
+  const answers=(id:string)=>exercises.find(item=>item.id===id)!.fields.map(field=>Number(field.expected[0]));
+  const close=(id:string,derived:number[],tolerance=1e-8)=>{
+    const stored=answers(id);
+    assert.equal(stored.length,derived.length);
+    stored.forEach((value,i)=>assert.ok(Math.abs(value-derived[i])<=tolerance,id));
+  };
+  close("mix-balance",[84-9,84-9-15]);
+  close("mix-recover",[80*0.25-18,18/(80*0.25)*100]);
+  close("solubility-saturate",[36*75/100-18]);
+  close("solubility-reverse",[45/(180-45)*100],0.05);
+  const remaining=150*28/100;
+  close("solubility-cool",[75-remaining,150+remaining]);
+  close("solubility-no-crystals",[Math.max(0,18-80*25/100),80*25/100-18]);
+  const {atoms}=parseFormula("MgSO4·7H2O");
+  close("hydrate-count",[atoms.O,atoms.H]);
+  close("hydrate-water",[molarMass("CaSO4·2H2O"),43*2*molarMass("H2O")/molarMass("CaSO4·2H2O")]);
+  const waterMoles=(28.6-10.6)/molarMass("H2O");
+  close("hydrate-unknown",[waterMoles,waterMoles/(10.6/molarMass("Na2CO3"))]);
+  const copperSalt=30*molarMass("CuSO4")/molarMass("CuSO4·5H2O");
+  close("hydrate-solution",[copperSalt,100*copperSalt/(30+70)]);
+  assert.equal(checkEquation("Al(OH)3 + 3HCl → AlCl3 + 3H2O").balanced,true);
+  close("al-hydroxide",[3*0.12,3*0.12*molarMass("H2O")]);
+  close("al-ore",[51*0.80,51*0.80*2*molarMass("Al")/molarMass("Al2O3")]);
+});
