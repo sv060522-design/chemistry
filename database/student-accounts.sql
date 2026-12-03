@@ -10,7 +10,7 @@ declare
     student chemistry_private.student_access%rowtype;
     result jsonb;
     attempts jsonb;
-    submitted boolean;
+    was_submitted boolean;
     read_lessons jsonb;
     target_hash text;
     target_code text := payload->>'code';
@@ -39,8 +39,8 @@ begin
         select target_code,coalesce((select s.alias from chemistry_private.student_access s where s.owner_hash=actor),payload->>'alias'),
             (payload->>'correct')::integer,(payload->>'total')::integer,actor
         where (select count(*) from chemistry_private.submission b where b.code=target_code)<150;
-        submitted := found;
-        if submitted and actor is not null and exists (
+        was_submitted := found;
+        if was_submitted and actor is not null and exists (
             select 1 from chemistry_private.student_access s join chemistry_private.assignment a on a.owner_hash=s.teacher_hash
             where s.owner_hash=actor and a.code=target_code
         ) then
@@ -49,7 +49,7 @@ begin
                 (entry->>'correct')::boolean,entry->'details'
             from jsonb_array_elements(coalesce(payload->'attempts','[]'::jsonb)) as entry;
         end if;
-        return to_jsonb(submitted);
+        return to_jsonb(was_submitted);
     end if;
         if actor is null then return null; end if;
 
