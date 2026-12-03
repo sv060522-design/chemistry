@@ -125,7 +125,10 @@ export function TeacherPage() {
     let current=true;
     Promise.all([api<{assignments:TeacherList}>({action:"teacher-list",key:secret}),
       schoolApi<{result:StudentEntry[]}>("student",{action:"teacher-list-students",key:secret})])
-      .then(([value,accounts])=>{if(current){setAssignments(value.assignments);setStudents(accounts.result);}})
+      .then(([value,accounts])=>{if(current){
+        setAssignments(old=>[...new Map([...value.assignments,...old].map(item=>[item.code,item])).values()]);
+        setStudents(old=>[...new Map([...old,...accounts.result].map(student=>[student.id,student])).values()]);
+      }})
       .catch(error=>{if(current)setStatus(errorText(error));});
     return ()=>{current=false;};
   },[secret]);

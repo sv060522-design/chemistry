@@ -251,10 +251,10 @@ export function TeacherStudents({secret,students,onChange,onAssign}:{secret:stri
         {active.read.length?<ul>{active.read.map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
       </details>
       <details className="disclosure"><summary>Задачи и число попыток</summary>
-        <ul>{Object.entries(active.attempts).map(([id,result])=><li key={id}>{publicExerciseById.get(id)?.title??id} · {result.right?"решена":"есть ошибка"} · попыток {result.count}</li>)}</ul>
+        <ul>{Object.entries(active.attempts).map(([id,result])=><li key={id}>{publicExerciseById.get(id)?.title??active.history.find(attempt=>attempt.exercise===id)?.title??id} · {result.right?"решена":"есть ошибка"} · попыток {result.count}</li>)}</ul>
       </details>
       <label className="check-label"><input type="checkbox" checked={onlyErrors} onChange={event=>setOnlyErrors(event.target.checked)}/> Показывать только ошибки</label>
-      <div className="work-stack">{active.history.filter(attempt=>!onlyErrors||!attempt.correct).map(attempt=><details className="history-item" key={attempt.id}><summary><span>{publicExerciseById.get(attempt.exercise)?.title??attempt.exercise}</span><small>{formatDate(attempt.at)} · {attempt.correct?"верно":"есть ошибка"}</small></summary>
+      <div className="work-stack">{active.history.filter(attempt=>!onlyErrors||!attempt.correct).map(attempt=><details className="history-item" key={attempt.id}><summary><span>{attempt.title??publicExerciseById.get(attempt.exercise)?.title??attempt.exercise}</span><small>{formatDate(attempt.at)} · {attempt.correct?"верно":"есть ошибка"}</small></summary>
         <ul>{attempt.details.map((field,index)=><li key={index}>{field.label} · {field.value} {field.unit} · {field.mark==="correct"?"верно":field.mark==="unit"?"неверная размерность":"нужно перепроверить"}</li>)}</ul></details>)}</div>
       {!active.history.some(attempt=>!onlyErrors||!attempt.correct)&&<p>Попыток с таким фильтром пока нет.</p>}
       <form onSubmit={event=>{event.preventDefault();void perform(async()=>{await schoolApi("student",{action:"teacher-note",key:secret,studentId:active.id,note});setStatus("Заметка сохранена.");});}}>

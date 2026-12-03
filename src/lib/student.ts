@@ -8,5 +8,5 @@ export type StudentHome = StudentEntry & {
 export type FieldMark = "correct"|"wrong"|"unit"|"empty";
 export type AttemptDetails = {label:string;value:string;unit?:string;mark:FieldMark}[];
 export type TeacherStudent = Omit<StudentHome,"assignments"> & {
-  note:string;history:{id:string;exercise:string;correct:boolean;details:AttemptDetails;at:string}[];
+  note:string;history:{id:string;exercise:string;title?:string|null;correct:boolean;details:AttemptDetails;at:string}[];
 };

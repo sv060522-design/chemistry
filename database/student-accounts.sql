@@ -1,4 +1,5 @@
 begin;
+alter table chemistry_private.student_attempt add column if not exists task_title text check (char_length(task_title) <= 120);
 alter table chemistry_private.submission add column if not exists student_hash text references chemistry_private.student_access(owner_hash) on delete cascade;
 create unique index if not exists submission_student_assignment on chemistry_private.submission(student_hash,code) where student_hash is not null;
 
@@ -9,6 +10,7 @@ declare
     student chemistry_private.student_access%rowtype;
     result jsonb;
     attempts jsonb;
+    submitted boolean;
     read_lessons jsonb;
     target_hash text;
     target_code text := payload->>'code';
@@ -37,7 +39,17 @@ begin
         select target_code,coalesce((select s.alias from chemistry_private.student_access s where s.owner_hash=actor),payload->>'alias'),
             (payload->>'correct')::integer,(payload->>'total')::integer,actor
         where (select count(*) from chemistry_private.submission b where b.code=target_code)<150;
-        return to_jsonb(found);
+        submitted := found;
+        if submitted and actor is not null and exists (
+            select 1 from chemistry_private.student_access s join chemistry_private.assignment a on a.owner_hash=s.teacher_hash
+            where s.owner_hash=actor and a.code=target_code
+        ) then
+            insert into chemistry_private.student_attempt(id,student_hash,exercise,task_title,correct,details)
+            select (entry->>'id')::uuid,actor,entry->>'exercise',entry->>'title',
+                (entry->>'correct')::boolean,entry->'details'
+            from jsonb_array_elements(coalesce(payload->'attempts','[]'::jsonb)) as entry;
+        end if;
+        return to_jsonb(submitted);
     end if;
         if actor is null then return null; end if;
 
@@ -127,7 +139,7 @@ begin
                 return result || jsonb_build_object('note',student.note, 'history',(
                     select coalesce(jsonb_agg(entry order by submitted desc),'[]'::jsonb) from (
                         select a.created_at as submitted, jsonb_build_object(
-                            'id',a.id,'exercise',a.exercise,'correct',a.correct,'details',a.details,'at',a.created_at
+                            'id',a.id,'exercise',a.exercise,'title',a.task_title,'correct',a.correct,'details',a.details,'at',a.created_at
                         ) as entry from chemistry_private.student_attempt a where a.student_hash=student.owner_hash
                         order by a.created_at desc,a.id desc limit 120
                     ) as recent

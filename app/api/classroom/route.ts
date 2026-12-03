@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { z } from "zod";
 import { assignmentSchema, progressSchema } from "../../../src/lib/progress";
 import { exerciseById } from "../../../src/content/tasks";
@@ -84,12 +84,20 @@ export async function POST(request: Request) {
     if (data.answers.length !== problems.length || problems.some((problem,index) =>
       data.answers[index].length !== problem.fields.length || data.answers[index].some(answer => !answer.value.trim())
     )) return err("Заполни все ответы перед отправкой.",400);
-    const review = problems.map((problem,index) => {
-      const correct=checkAnswers(problem.fields,data.answers[index]).every(result=>result==="correct");
-      return {title:problem.title,correct,solution:correct?problem.solutions:[],error:correct?problem.error:"Перепроверь формулы, расчёты и единицы. При необходимости попроси преподавателя разобрать задачу."};
+    const attempts=problems.map((problem,index)=>{
+      const marks=checkAnswers(problem.fields,data.answers[index]);
+      return {
+        id:randomUUID(),exercise:problem.id.startsWith("custom-")?`${data.code}-${problem.id}`:problem.id,
+        title:problem.title.slice(0,120),correct:marks.every(mark=>mark==="correct"),
+        details:problem.fields.map((field,j)=>({label:field.label,...data.answers[index][j],mark:marks[j]})),
+      };
     });
+    const review=problems.map((problem,index)=>({
+      title:problem.title,correct:attempts[index].correct,solution:attempts[index].correct?problem.solutions:[],
+      error:attempts[index].correct?problem.error:"Перепроверь формулы, расчёты и единицы. При необходимости попроси преподавателя разобрать задачу.",
+    }));
     const correct = review.filter(item => item.correct).length;
-    const submitted=await studentDb("submit-auto",actor,{code:data.code,alias:data.alias,correct,total:review.length});
+    const submitted=await studentDb("submit-auto",actor,{code:data.code,alias:data.alias,correct,total:review.length,attempts});
     if(!submitted)return denied();
     if(typeof submitted==="object"&&"status" in submitted&&submitted.status==="duplicate")return err("Этот вариант уже сдан. Результат есть в ученическом кабинете.",409);
     return response({correct,total:review.length,review});

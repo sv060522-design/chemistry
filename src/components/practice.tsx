@@ -30,6 +30,8 @@ const modeText:Record<Mode,string> = {
   random:"Сгенерируй вариант до пяти задач из выбранной темы или всего банка.",
   errors:"Здесь собраны задачи, в которых последняя попытка была с ошибкой.",
 };
+const plural=new Intl.PluralRules("ru");
+const taskUnit:Record<string,string>={one:"задача",few:"задачи",many:"задач"};
 const formatAnswer = new Intl.NumberFormat("ru-RU",{maximumFractionDigits:5,useGrouping:false});
 const fieldStatus:Record<FieldMark,string> = {correct:"Верно",wrong:"Проверь значение",unit:"Проверь размерность",empty:"Заполни поле"};
 
@@ -169,7 +171,7 @@ function PracticeWorkspace({initialMode,initialTopic,olympiad,workbook}:{initial
       <div>{mode==="olymp"?<><label htmlFor="region">Комплект</label><select id="region" onChange={event=>{setRegion(event.target.value);setShown(12);}} value={region}><option value="">Все комплекты</option>{Object.entries(archives).map(([id,archive])=><option key={id} value={id}>{archive.area||"Регион в комплекте не указан"} · {archive.year}</option>)}</select></>:<><label htmlFor="level">Уровень</label><select id="level" value={level} onChange={event=>{setLevel(event.target.value);setShown(12);}}><option value="">Все уровни</option>{Object.entries(levels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></>}</div>
     </div>
     {mode!=="olymp"&&mode!=="written"&&<label className="check-label workbook-filter"><input type="checkbox" checked={onlyWorkbook} onChange={event=>{setOnlyWorkbook(event.target.checked);setShown(12);}}/> Только авторская тетрадь 05</label>}
-    <div className="section-heading compact"><div><h2>{mode==="errors"?"Задачи для повторения":"Подборка задач"}</h2><p>{modeText[mode]}</p></div><span className="section-count">{bank.length} задач</span></div>
+    <div className="section-heading compact"><div><h2>{mode==="errors"?"Задачи для повторения":"Подборка задач"}</h2><p>{modeText[mode]}</p></div><span className="section-count">{bank.length} {taskUnit[plural.select(bank.length)]??"задач"}</span></div>
     {(mode==="test"||mode==="random")&&<button className="button primary variant-start" disabled={!bank.length} onClick={()=>setVariant(shuffle(bank).slice(0,5))}><Shuffle size={18}/>{mode==="test"?"Начать контрольную":"Собрать случайный вариант"}</button>}
     {!bank.length&&<div className="panel empty"><RotateCcw size={24}/><h3>{mode==="errors"?"Ошибок для повторения пока нет":"Задач с такими фильтрами нет"}</h3></div>}
     {mode!=="test"&&mode!=="random"&&<div className="practice-grid">{bank.slice(0,shown).map(exercise=><button className="panel practice-card" type="button" onClick={()=>setSelected(exercise)} key={exercise.id}>
