@@ -84,7 +84,7 @@ begin
                     from chemistry_private.submission s where s.code = a.code
                 )
             ) order by a.created_at desc), '[]'::jsonb)
-            into result from chemistry_private.assignment a where a.owner_hash = owner;
+            into result from chemistry_private.assignment a where a.owner_hash = owner and not (a.content ? 'bankExercise');
             return result;
         when 'assignment-create' then
             perform pg_advisory_xact_lock(hashtextextended(owner, 0));

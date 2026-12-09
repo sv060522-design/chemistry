@@ -10,8 +10,10 @@ const key=workKeySchema;
 const alias=z.string().trim().min(1).max(24);
 const studentId=z.uuid();
 const schema=z.discriminatedUnion("action",[
-  z.object({action:z.enum(["student-home","teacher-list-students"]),key}),
+  z.object({action:z.enum(["student-home","teacher-list-students","share-progress","revoke-progress"]),key}),
   z.object({action:z.enum(["teacher-add-student","student-name"]),key,alias}),
+  z.object({action:z.literal("recover-progress"),key,studentKey:workKeySchema}),
+  z.object({action:z.literal("connect-progress"),key,code:workKeySchema}),
   z.object({action:z.literal("teacher-student"),key,studentId}),
   z.object({action:z.literal("teacher-note"),key,studentId,note:z.string().trim().max(1500)}),
   z.object({action:z.literal("student-import"),key,progress:progressSchema}),
@@ -35,6 +37,16 @@ export async function POST(request:Request) {
     registrationKey=randomBytes(24).toString("hex");
     payload={alias:parsed.data.alias,owner:createHash("sha256").update(registrationKey).digest("hex")};
   }
+  if(action==="share-progress"){
+    registrationKey=randomBytes(24).toString("hex");
+    payload={codeHash:createHash("sha256").update(registrationKey).digest("hex")};
+  }
+  if(parsed.data.action==="connect-progress"){
+    payload={codeHash:createHash("sha256").update(parsed.data.code).digest("hex")};
+  }
+  if(parsed.data.action==="recover-progress"){
+    payload={studentHash:createHash("sha256").update(parsed.data.studentKey).digest("hex")};
+  }
   if(action==="student-import"){
     const {attempts,read}=parsed.data.progress;
     payload={read:[...new Set(read.filter(id=>lessonById.has(id)))],
@@ -43,7 +55,11 @@ export async function POST(request:Request) {
   if(action==="lesson"&&!lessonById.has(parsed.data.lesson))return error("Урок недоступен.",404);
   try{
     const result=await callPrivateDatabase("chem_student_request",{operation:action,actor,payload});
-    if(result===null||result===false)return error("Аккаунт не найден или доступ недоступен.",404);
+    if(result===null||result===false){
+      if(action==="connect-progress")return error("Код истёк, уже использован или введён с ошибкой. Получи новый в кабинете ученика.",404);
+      if(action==="recover-progress")return error("Ученик с таким ключом не найден или преподавательский вход недействителен. Проверь прежний ученический ключ.",404);
+      return error("Аккаунт не найден или доступ недоступен.",404);
+    }
     if(typeof result==="object"&&!Array.isArray(result)&&"status" in result&&result.status==="limit")return error("Достигнут лимит ученических аккаунтов.",409);
     return Response.json({result,key:registrationKey},{headers:privateHeaders});
   }catch{return error("Ученический кабинет временно недоступен.",503);}

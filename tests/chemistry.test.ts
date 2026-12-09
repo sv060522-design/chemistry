@@ -160,3 +160,16 @@ test("materials exercises obey mass balances, hydrate ratios and molecular stoic
   close("al-hydroxide",[3*0.12,3*0.12*molarMass("H2O")]);
   close("al-ore",[51*0.80,51*0.80*2*molarMass("Al")/molarMass("Al2O3")]);
 });
+
+test("new municipal adaptations match atomic ratios, gas coefficients and solution data",()=>{
+  const grades=(exercise:string,values:Parameters<typeof checkAnswers>[1])=>checkAnswers(exercises.find(item=>item.id===exercise)!.fields,values);
+  assert.deepEqual(grades("mos23-density-brine",[{value:String(252/200)},{value:"28",unit:"%"},{value:"-41"}]),["correct","correct","correct"]);
+  const brine=grades("mos23-density-brine",[{value:"1,26"},{value:"28",unit:"г"},{value:"41"}]);
+  assert.deepEqual(brine,["correct","unit","wrong"]);
+  assert.ok(Math.abs((molarMass("Cl2")/molarMass("F2"))-1.87)<0.01);
+  assert.equal(2*17+7*8,90);
+  assert.ok(checkEquation("2N2O → 2N2 + O2").balanced);
+  assert.ok(checkEquation("3Fe + 4H2O → Fe3O4 + 4H2").balanced);
+  assert.deepEqual(grades("mos25-model-masses",["CH4","CHF3","CF4","CH2O"].map(substance=>({value:String(molarMass(substance)),unit:"г/моль"}))),["correct","correct","correct","correct"]);
+  assert.ok(Math.abs(100*(5*32)/molarMass("P2S5")-72.07)<0.01);
+});

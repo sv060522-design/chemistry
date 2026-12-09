@@ -82,6 +82,7 @@ declare
     byte_count bigint;
     used_bytes bigint;
     file_side text;
+    reviewer text;
 begin
     if gate is null or length(gate) <> 64 or not exists (
         select 1 from chemistry_private.gateway g where g.gate_hash = encode(sha256(convert_to(gate, 'UTF8')), 'hex')
@@ -133,10 +134,10 @@ begin
         return to_jsonb(found);
     end if;
 
-    if operation not in ('send','review') then return null; end if;
+    if operation not in ('send','send-bank','review') then return null; end if;
     file_batch := payload->'files';
     if jsonb_typeof(file_batch) is distinct from 'array' or jsonb_array_length(file_batch) > 4 then return null; end if;
-    if operation = 'send' and jsonb_array_length(file_batch) = 0 then return null; end if;
+    if operation in ('send','send-bank') and jsonb_array_length(file_batch) = 0 then return null; end if;
     select coalesce(sum(octet_length(decode(item->>'data','base64'))), 0)
     into byte_count from jsonb_array_elements(file_batch) as item;
     if byte_count > 2097152 then return jsonb_build_object('status','limit'); end if;
@@ -144,13 +145,23 @@ begin
     -- Serialize writes that change the shared upload quota, alongside submission-id checks.
     perform pg_advisory_xact_lock(91674203);
     select coalesce(sum(f.size_bytes),0) into used_bytes from chemistry_private.work_file f;
-    if operation = 'send' then
+    if operation in ('send','send-bank') then
         invitation := payload->>'code';
-        if not exists (
-            select 1 from chemistry_private.assignment a join chemistry_private.student_access s on s.teacher_hash = a.owner_hash
-            where a.code = invitation and a.content->>'reviewMode' = 'written' and s.owner_hash = actor
-              and (a.assigned_student_hash is null or a.assigned_student_hash = actor)
-        ) then return null; end if;
+        if operation = 'send-bank' then
+            select coalesce((select p.teacher_hash from chemistry_private.progress_access p where p.student_hash=actor
+                order by p.granted_at desc,p.teacher_hash limit 1),s.teacher_hash)
+            into reviewer from chemistry_private.student_access s where s.owner_hash=actor;
+            if not found then return null; end if;
+        else
+            if not exists (
+                select 1 from chemistry_private.assignment a join chemistry_private.student_access s on s.owner_hash=actor
+                where a.code = invitation and a.content->>'reviewMode' = 'written'
+                  and (a.assigned_student_hash = actor or (a.assigned_student_hash is null and a.owner_hash=s.teacher_hash))
+                  and (a.owner_hash=s.teacher_hash or exists(
+                      select 1 from chemistry_private.progress_access p where p.student_hash=actor and p.teacher_hash=a.owner_hash
+                  ))
+            ) then return null; end if;
+        end if;
         select * into work_row from chemistry_private.written_work w where w.student_hash = actor and w.code = invitation;
         if found then
             return jsonb_build_object('status',case when work_row.id = (payload->>'id')::uuid then 'ok' else 'duplicate' end);
@@ -159,6 +170,16 @@ begin
             or (select count(*) from chemistry_private.written_work w where w.code = invitation) >= 60
             or (select count(*) from chemistry_private.written_work w where w.student_hash = actor) >= 120
         then return jsonb_build_object('status','limit'); end if;
+        if operation='send-bank' then
+            insert into chemistry_private.assignment(code,owner_hash,content,assigned_student_hash)
+            values(invitation,reviewer,payload->'assignment',actor) on conflict (code) do nothing;
+            if not exists(select 1 from chemistry_private.assignment a
+                where a.code=invitation and a.assigned_student_hash=actor and a.content->>'bankExercise'=payload->>'exercise') then
+                return null;
+            end if;
+            -- After withdrawal, a fresh submission goes to the currently linked reviewer.
+            update chemistry_private.assignment a set owner_hash=reviewer where a.code=invitation and a.owner_hash<>reviewer;
+        end if;
         insert into chemistry_private.written_work(id,code,student_hash,alias)
         select (payload->>'id')::uuid,invitation,actor,s.alias from chemistry_private.student_access s where s.owner_hash=actor returning * into work_row;
         file_side := 'student';

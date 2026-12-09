@@ -10,7 +10,7 @@ export type AnswerField = {
 export type Exercise = {
   id: string; topic: string; title: string; level: "base" | "challenge" | "olymp";
   prompt: string; fields: AnswerField[]; hints: string[]; solutions: string[]; error: string;
-  source?: { region: keyof typeof archives; number: string };
+  source?: { region: keyof typeof archives; number: string; page?: number };
   workbook?: number;
   writtenOnly?: boolean;
 };

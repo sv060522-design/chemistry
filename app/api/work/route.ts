@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { acceptsOrigin, callPrivateDatabase, InvalidRequest, privateHeaders, readRequestJson } from "../../../src/lib/private-db";
 import { validateUploads } from "../../../src/lib/work-file-server";
 import { assignmentSchema } from "../../../src/lib/progress";
+import { exerciseById } from "../../../src/content/tasks";
 import { assignmentProblems } from "../../../src/lib/private-assignment";
 import { maxWorkBytes, workRequestSchema, type WorkUpload, type WrittenWork } from "../../../src/lib/written-work";
 
@@ -22,8 +23,15 @@ export async function POST(request: Request) {
     catch (reason) { return error((reason as Error).message,400); }
   }
   const actor=createHash("sha256").update(key).digest("hex");
+  let payload:object=input;
+  if(action==="send-bank"&&"exercise" in input){
+    const exercise=exerciseById.get(input.exercise);
+    if(!exercise?.writtenOnly)return error("Письменное задание не найдено.",404);
+    const code=createHash("sha256").update(`bank:${actor}:${exercise.id}`).digest("hex").slice(0,24);
+    payload={...input,code,assignment:{title:exercise.title,reviewMode:"written",builtIn:[exercise.id],custom:[],bankExercise:exercise.id}};
+  }
   try{
-    const result=await callPrivateDatabase("chem_work_request",{operation:action,actor,payload:input});
+    const result=await callPrivateDatabase("chem_work_request",{operation:action,actor,payload});
     if(result===null||result===false)return error("Работа или файл недоступны для этого кабинета.",404);
     if(action==="teacher-file"||action==="student-file"){
       const file=result as WorkUpload;

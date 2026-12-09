@@ -12,6 +12,7 @@ import type { FieldMark } from "../lib/student";
 import type { PracticeResult } from "../lib/practice-result";
 import { schoolApi, schoolError } from "../lib/school-client";
 import { recordAttempt } from "../lib/progress";
+import { WrittenSubmission } from "./student-cabinet";
 import { useProgress } from "./progress-context";
 import { PageIntro, pretty, SourceNotice } from "./ui";
 
@@ -25,8 +26,8 @@ const modeText:Record<Mode,string> = {
   study:"Разбор откроется после верного решения. Если ошибёшься, появятся подсказки.",
   practice:"Решай в удобном порядке. Сначала введи ответ, затем проверь его.",
   test:"Выполни до пяти задач и сдай вариант целиком.",
-  olymp:"Архивные задачи с указанием этапа и года. Для длинных заданий есть письменный режим.",
-  written:"Решай на бумаге. Преподаватель назначает работу, принимает её по фото и открывает разбор после проверки.",
+  olymp:"Выбери комплект или тему. Короткие ответы проверяются сразу, письменные работы можно отправить преподавателю.",
+  written:"Решай на бумаге и прикрепляй фотографии из карточки задачи. Разбор открывается после проверки.",
   random:"Сгенерируй вариант до пяти задач из выбранной темы или всего банка.",
   errors:"Здесь собраны задачи, в которых последняя попытка была с ошибкой.",
 };
@@ -56,7 +57,7 @@ function ExerciseSource({exercise}:{exercise:PublicExercise}) {
   if(exercise.workbook)return <SourceNotice><strong>Авторская тетрадь ХимЛаб · Программа 05</strong><br/>Задание {exercise.workbook}</SourceNotice>;
   if (!exercise.source) return null;
   const archive=archives[exercise.source.region];
-  return <SourceNotice><strong>ВсОШ · Муниципальный этап{archive.area ? ` · ${archive.area}` : ""}</strong><br/>{archive.year}, 7–8 классы, № {exercise.source.number} · тренировочная версия{archive.tasks&&<><br/><a href={archive.tasks} target="_blank" rel="noreferrer">Оригинальный комплект</a></>}</SourceNotice>;
+  return <SourceNotice><strong>ВсОШ · Муниципальный этап{archive.area ? ` · ${archive.area}` : ""}</strong><br/>{archive.year}, 7–8 классы, № {exercise.source.number} · тренировочная версия{archive.tasks&&<><br/><a href={exercise.source.page?`${archive.tasks}#page=${exercise.source.page}`:archive.tasks} target="_blank" rel="noreferrer">{exercise.source.page?`Оригинал · страница ${exercise.source.page}`:"Оригинальный комплект"}</a></>}</SourceNotice>;
 }
 function Solution({solution}:{solution:NonNullable<PracticeResult["solution"]>}) {
   return <div className="solution"><h3>Пошаговое решение</h3><ol>{solution.steps.map((step,index)=><li key={index}>{step}</li>)}</ol>
@@ -84,7 +85,7 @@ function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>vo
     <div className="section-heading"><button className="text-link" onClick={onBack}>К списку задач</button><span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":levels[exercise.level]}</span></div>
     <h2>{exercise.title}</h2><p className="multiline">{exercise.prompt}</p>
     <ExerciseSource exercise={exercise}/>
-    {exercise.writtenOnly ? <div className="notice"><strong>Что должно быть в тетради</strong><p>Запиши данные, формулы или уравнения, вычисления с единицами и итог. Если преподаватель назначил эту задачу, приложи страницы в своём варианте.</p><Link className="text-link" href="/work">Мои задания и работы</Link></div> :
+    {exercise.writtenOnly ? <WrittenSubmission exercise={exercise.id}/> :
     <form onSubmit={event=>{event.preventDefault();void check();}}>
       <div className="answer-grid">{exercise.fields.map((field,index)=><FieldInput key={index} id={`answer-${index}`} field={{...field,unit:exercise.units[index]}} value={values[index]} disabled={busy} feedback={feedback?.marks[index]} onChange={next=>setValues(previous=>{const copy=[...previous];copy[index]=next;return copy;})}/>)}</div>
       <div className="actions"><button className="button primary" disabled={!ready||busy} type="submit"><CheckCircle2 size={18}/>{busy?"Проверяем…":"Проверить ответ"}</button>
@@ -143,21 +144,24 @@ export function PracticePage({olympiad=false}:{olympiad?:boolean}) {
   const initialMode=modes.find(([id])=>id===params.get("mode"))?.[0] ?? (olympiad ? "olymp":"practice");
   const initialTopic=lessonById.has(params.get("topic") ?? "") ? params.get("topic")! : "";
   const workbook=params.get("source")==="workbook";
-  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}/${workbook}`} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad} workbook={workbook}/>;
+  const archive=params.get("archive")??"";
+  const initialRegion=Object.hasOwn(archives,archive)?archive:"";
+  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}/${workbook}/${initialRegion}`} initialRegion={initialRegion} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad} workbook={workbook}/>;
 }
-function PracticeWorkspace({initialMode,initialTopic,olympiad,workbook}:{initialMode:Mode;initialTopic:string;olympiad:boolean;workbook:boolean}) {
+function PracticeWorkspace({initialMode,initialTopic,initialRegion,olympiad,workbook}:{initialMode:Mode;initialTopic:string;initialRegion:string;olympiad:boolean;workbook:boolean}) {
   const {current}=useProgress();
   const [mode,setMode]=useState(initialMode);
   const [topic,setTopic]=useState(initialTopic);
   const [level,setLevel]=useState("");
-  const [region,setRegion]=useState("");
+  const [region,setRegion]=useState(initialRegion);
   const [selected,setSelected]=useState<PublicExercise>();
   const [variant,setVariant]=useState<PublicExercise[]>();
   const [shown,setShown]=useState(12);
   const [onlyWorkbook,setOnlyWorkbook]=useState(workbook);
   const bank=publicExercises.filter(exercise=>
     (!topic || exercise.topic===topic) && (!level || exercise.level===level) && (!onlyWorkbook || exercise.workbook!==undefined) &&
-    (mode!=="olymp" || Boolean(exercise.source)) && (mode==="olymp"||mode==="written" ? mode!=="written"||exercise.writtenOnly : !exercise.writtenOnly) &&
+    (mode!=="olymp" || Boolean(exercise.source)) &&
+    (mode==="written" ? exercise.writtenOnly : mode==="olymp"||mode==="study"||mode==="practice"||!exercise.writtenOnly) &&
     (!region || mode!=="olymp" || exercise.source?.region===region) &&
     (mode!=="errors" || current.progress.attempts[exercise.id]?.right===false)
   );
@@ -165,6 +169,8 @@ function PracticeWorkspace({initialMode,initialTopic,olympiad,workbook}:{initial
   if (variant) return <Variant list={variant} mode={mode} onBack={()=>setVariant(undefined)}/>;
   return <>
     <PageIntro title={olympiad?"Олимпиадная подготовка":"Задачи по химии"} description={olympiad?"Тренировочные версии задач ВсОШ для 7–8 классов и письменные задания с разбором после проверки.":"Выбери тему и режим. Химические формулы, вычисления и единицы измерения проверяются по шагам."} icon={olympiad?Trophy:ClipboardList}/>
+    {olympiad&&<nav className="tabs archive-tabs" aria-label="Архивные комплекты">{Object.entries(archives).map(([id,source])=><Link className={region===id?"selected":""} key={id} href={`/olympiad?archive=${id}`}>{source.area||"Регион не указан"} · {source.year}</Link>)}<Link href="/practice?source=workbook">Тетрадь 05</Link></nav>}
+    {olympiad&&region&&<p className="section-footer"><a className="text-link" href={archives[region as keyof typeof archives].tasks} target="_blank" rel="noreferrer">Открыть полный оригинал комплекта</a></p>}
     <div className="tabs" aria-label="Режим задач">{modes.map(([id,label])=><button type="button" key={id} className={mode===id?"selected":""} aria-pressed={mode===id} onClick={()=>{setMode(id);setLevel("");setShown(12);if(id==="olymp"||id==="written")setOnlyWorkbook(false);}}>{label}</button>)}</div>
     <div className="panel filters">
       <div><label htmlFor="topic">Тема</label><select id="topic" value={topic} onChange={event=>{setTopic(event.target.value);setShown(12);}}><option value="">Все темы</option>{lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></div>

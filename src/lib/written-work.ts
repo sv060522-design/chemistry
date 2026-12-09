@@ -16,6 +16,7 @@ const files=z.array(uploadSchema).max(maxWorkFiles);
 const vote=z.number().int();
 const actions=z.discriminatedUnion("action",[
   z.object({action:z.literal("send"),key:access,id,code:z.string().regex(/^[a-f0-9]{24}$/),files:files.min(1)}),
+  z.object({action:z.literal("send-bank"),key:access,id,exercise:z.string().min(1).max(64),files:files.min(1)}),
   z.object({action:z.literal("review"),key:access,id,feedback:z.string().trim().max(1500),score:vote.min(0).max(1000).nullable(),maxScore:vote.min(1).max(1000).nullable(),files}),
   z.object({action:z.enum(["student-list","teacher-list"]),key:access}),
   z.object({action:z.enum(["student-file","teacher-file"]),key:access,file:id}),

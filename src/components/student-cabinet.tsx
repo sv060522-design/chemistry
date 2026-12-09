@@ -101,8 +101,8 @@ function Downloads({files,role,secret}:{files:WorkFile[];role:"student"|"teacher
 }
 const formatDate=(date:string)=>new Date(date).toLocaleDateString("ru-RU");
 
-export function WrittenSubmission({code}:{code:string}) {
-  const {current}=useProgress();
+export function WrittenSubmission(target:{code:string}|{exercise:string}) {
+  const {current,role,ready}=useProgress();
   const [files,setFiles]=useState<PreparedFile[]>([]);
   const [sent,setSent]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -112,12 +112,13 @@ export function WrittenSubmission({code}:{code:string}) {
     setBusy(true);setStatus("");
     try{
       requestId.current??=crypto.randomUUID();
-      await schoolApi("work",{action:"send",key:current.studentKey,id:requestId.current,code,files});
+      await schoolApi("work",{action:"exercise" in target?"send-bank":"send",key:current.studentKey,id:requestId.current,files,...target});
       setSent(true);setFiles([]);
     }catch(reason){setStatus(schoolError(reason));}finally{setBusy(false);}
   }
   if(sent)return <div className="panel form-panel"><p className="notice good" role="status">Работа отправлена. Отметка о проверке появится в ученическом кабинете.</p><Link className="button outline" href="/work">Открыть мои работы</Link></div>;
-  if(!current.studentKey)return <div className="panel form-panel"><h2>Вход перед отправкой</h2><p>Открой ученический аккаунт по ключу преподавателя. После входа задание появится в кабинете, если оно назначено лично.</p><Link className="button primary" href="/work">Войти в ученический кабинет</Link></div>;
+  if(!ready)return <p role="status">Открываем данные кабинета…</p>;
+  if(!current.studentKey)return <div className="notice"><p>Для отправки фото открой ученический кабинет. Текст задачи доступен прямо здесь.</p><Link className="text-link" href={role==="teacher"?"/accounts":"/work"}>{role==="teacher"?"Выбрать ученика":"Открыть ученический кабинет"}</Link></div>;
   return <form className="panel form-panel" onSubmit={event=>{event.preventDefault();void send();}}>
     <h2>Приложи своё решение</h2>
     <p>Подпиши номера частей, покажи ход вычислений и ответ. Сфотографируй страницы по порядку. Фото и результаты будут доступны тебе и преподавателю.</p>
@@ -189,7 +190,9 @@ export function StudentCabinet() {
           const {result}=await schoolApi<{result:StudentHome}>("student",{action:"student-home",key});
           setHome(result);setStudentAccount(current.id,key,result);setStatus("Псевдоним обновлён.");
         });}}><label>Псевдоним<input maxLength={24} value={alias} onChange={event=>setAlias(event.target.value)}/></label><button className="button outline" disabled={busy||!alias.trim()}>Сохранить</button></form>
-        <Link className="text-link" href="/profile">Мой прогресс по курсу</Link>
+        <div className="actions"><Link className="button primary" href="/course">Теория по разделам</Link><Link className="button outline" href="/practice">Все задачи</Link><Link className="button outline" href="/olympiad">Олимпиадные комплекты</Link><Link className="text-link" href="/profile">Мой прогресс</Link></div>
+        <p>Открой любую тему и решай задачи сразу. Фото письменного решения можно сдать из карточки задачи.</p>
+        <ProgressSharing secret={key} connected={home?.connectedTeachers??0} onRevoked={()=>setHome(old=>old?{...old,connectedTeachers:0}:old)}/>
       </section>
       <section className="section"><div className="section-heading"><h2>Назначено тебе</h2></div>
         {!home?.assignments.length?<p className="panel empty">Здесь появятся варианты преподавателя.</p>:
@@ -217,9 +220,36 @@ export function StudentCabinet() {
   </div>;
 }
 
-export function TeacherStudents({secret,students,onChange,onAssign}:{secret:string;students:StudentEntry[];onChange:(entries:StudentEntry[])=>void;onAssign:(id:string)=>void}) {
+function ProgressSharing({secret,connected,onRevoked}:{secret:string;connected:number;onRevoked:()=>void}) {
+  const [invite,setInvite]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
+  async function share(revoke=false) {
+    setBusy(true);setMessage("");
+    try {
+      const result=await schoolApi<{key?:string}>("student",{action:revoke?"revoke-progress":"share-progress",key:secret});
+      setInvite(result.key??"");
+      if(revoke){onRevoked();setMessage("Дополнительный доступ к прогрессу отозван.");}
+    } catch (reason) {setMessage(schoolError(reason));}
+    finally {setBusy(false);}
+  }
+  return <details className="disclosure" id="share-progress"><summary>Подключить преподавателя к моему прогрессу</summary>
+    <p>Код действует 30 минут и используется один раз. Он открывает преподавателю историю чтения и попыток. Ему же будут приходить новые работы из банка. Ранее отправленные работы доступны преподавателю, который их получил.</p>
+    <div className="actions">
+      <button className="button outline" type="button" disabled={busy} onClick={()=>void share()}>Получить код подключения</button>
+      {(connected>0||invite)&&<button className="text-link" type="button" disabled={busy} onClick={()=>{if(window.confirm("Отозвать дополнительные доступы и действующий код?"))void share(true);}}>Отозвать дополнительные доступы</button>}
+    </div>
+    {invite&&<label>Одноразовый код подключения<input readOnly value={invite} onFocus={event=>event.target.select()}/></label>}
+    {connected>0&&<p>Дополнительных преподавателей с доступом · {connected}</p>}
+    {message&&<p className="notice" role="status">{message}</p>}
+  </details>;
+}
+
+export function TeacherStudents({secret,students,onChange,onAssign,pending,loadError,reload}:{secret:string;students:StudentEntry[];onChange:(entry:StudentEntry)=>void;onAssign:(id:string)=>void;pending:boolean;loadError:string;reload:()=>void}) {
   const [alias,setAlias]=useState("");
   const [newKey,setNewKey]=useState("");
+  const [connectCode,setConnectCode]=useState("");
+  const [recoveryKey,setRecoveryKey]=useState("");
   const [active,setActive]=useState<TeacherStudent>();
   const [note,setNote]=useState("");
   const [onlyErrors,setOnlyErrors]=useState(true);
@@ -233,14 +263,38 @@ export function TeacherStudents({secret,students,onChange,onAssign}:{secret:stri
     const {result}=await schoolApi<{result:TeacherStudent}>("student",{action:"teacher-student",key:secret,studentId:id});
     setActive(result);setNote(result.note);
   }
+  async function connect(recovery:boolean){
+    const access=recovery?{action:"recover-progress",studentKey:recoveryKey.trim().toLowerCase()}:{action:"connect-progress",code:connectCode.trim().toLowerCase()};
+    const {result}=await schoolApi<{result:StudentEntry}>("student",{...access,key:secret});
+    onChange(result);setConnectCode("");setRecoveryKey("");
+    setStatus(`${result.alias} добавлен в список. История обучения доступна.`);
+    await view(result.id);
+  }
   return <section className="panel form-panel section" aria-label="Ученики">
-    <div className="section-heading"><div><h2>Ученики</h2><p>Открой историю чтения и попыток каждого ученика.</p></div></div>
+    <div className="section-heading"><div><h2>Ученики</h2><p>Открой историю чтения и попыток каждого ученика.</p></div><button className="button outline" type="button" disabled={pending} onClick={reload}>Обновить список учеников</button></div>
+    {pending&&<p role="status">Загружаем список…</p>}
+    {loadError&&<p className="notice error" role="alert">{loadError}</p>}
+    {!pending&&!loadError&&!students.length&&<p>У этого ключа преподавателя пока нет учеников. Если у тебя есть прежний преподавательский ключ, войди с ним. Связать существующего ученика можно ниже.</p>}
+    <details className="disclosure" id="connect-pupil" open={!pending&&!loadError&&!students.length?true:undefined}>
+      <summary>Подключить существующего ученика</summary>
+      <p>Введи старый ключ ученика, чтобы вернуть прежний аккаунт с его историей. Новые работы из банка будут приходить в этот кабинет.</p>
+      <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(()=>connect(true));}}>
+        <label>Прежний ключ ученика<input value={recoveryKey} onChange={event=>setRecoveryKey(event.target.value)} autoComplete="off" spellCheck={false} type="password" maxLength={48}/></label>
+        <button className="button primary" disabled={busy||!/^[a-f0-9]{48}$/i.test(recoveryKey.trim())}>Восстановить по ключу</button>
+      </form>
+      <p>Ученик также может создать одноразовый код в своём кабинете и передать его тебе.</p>
+      <div className="actions"><Link className="text-link" href="/work#share-progress" target="_blank" rel="noopener">Открыть кабинет ученика в новой вкладке</Link></div>
+      <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(()=>connect(false));}}>
+        <label>Одноразовый код ученика<input value={connectCode} onChange={event=>setConnectCode(event.target.value)} autoComplete="off" spellCheck={false} type="password" maxLength={48}/></label>
+        <button className="button outline" disabled={busy||!/^[a-f0-9]{48}$/i.test(connectCode.trim())}>Подключить по коду</button>
+      </form>
+    </details>
     <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(async()=>{
       const entry=await schoolApi<{result:StudentEntry;key:string}>("student",{action:"teacher-add-student",key:secret,alias:alias.trim()});
-      setNewKey(entry.key);onChange([...students,entry.result]);setAlias("");setStatus("Аккаунт создан. Передай ученику его ключ.");
+      setNewKey(entry.key);onChange(entry.result);setAlias("");setStatus("Аккаунт создан. Передай ученику его ключ.");
     });}}>
       <label>Псевдоним нового ученика<input value={alias} maxLength={24} onChange={event=>setAlias(event.target.value)} placeholder="Например, Андрюша"/></label>
-      <button className="button primary" disabled={busy||!alias.trim()}>Добавить ученика</button>
+      <button className="button primary" disabled={busy||!alias.trim()}>Создать нового ученика</button>
     </form>
     {newKey&&<div className="notice"><label>Ключ ученика<input readOnly value={newKey} onFocus={event=>event.target.select()}/></label><div className="actions"><button type="button" className="button outline" onClick={()=>void perform(async()=>{await navigator.clipboard.writeText(newKey);setStatus("Ключ скопирован.");})}>Скопировать ключ</button><button type="button" className="text-link" onClick={()=>setNewKey("")}>Скрыть ключ</button></div></div>}
     {status&&<p role="status" className="notice">{status}</p>}

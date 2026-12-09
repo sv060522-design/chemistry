@@ -1,3 +1,4 @@
+import { phosphorusLesson } from "./phosphorus-lesson";
 import { materialsLessons } from "./materials-lessons";
 import { elementLessons } from "./element-lessons";
 
@@ -258,5 +259,6 @@ export const lessons: Lesson[] = [
   },
   ...elementLessons,
   ...materialsLessons,
+  phosphorusLesson,
 ];
 export const lessonById = new Map(lessons.map(lesson => [lesson.id, lesson]));

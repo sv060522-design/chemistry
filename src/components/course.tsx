@@ -72,6 +72,7 @@ export function CourseIndex() {
 }
 
 const diagrams: Record<string,{label:string; nodes:string[]; separator?:string}> = {
+  phosphorus:{label:"Как меняется заряд при отщеплении H⁺",nodes:["H₃PO₄","H₂PO₄⁻","HPO₄²⁻","PO₄³⁻"]},
   "separate-mixtures":{label:"Путь соли через фильтр",nodes:["Песок и раствор соли","Песок на фильтре","Раствор соли в фильтрате"],separator:"·"},
   "solubility-curves":{label:"Охлаждение при неизменной массе воды",nodes:["35 г соли в растворе","15 г остаются в растворе","20 г переходят в кристаллы"],separator:"·"},
   "crystal-hydrates":{label:"Масса одного моля медного купороса",nodes:["160 г CuSO₄","90 г воды","250 г кристаллогидрата"],separator:"·"},

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Award, BookOpen, CheckCircle2, Download, GraduationCap, KeyRound, ShieldCheck, Upload, UserRound } from "lucide-react";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { lessons } from "../content/lessons";
 import { publicExercises as exercises } from "../lib/task-index";
 import { checkAnswer, customAnswerField, type AnswerInput } from "../lib/answers";
@@ -116,6 +116,9 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
   const [visible,setVisible]=useState(created);
   const [assignments,setAssignments]=useState<TeacherList>([]);
   const [students,setStudents]=useState<StudentEntry[]>([]);
+  const [rosterPending,setRosterPending]=useState(!!secret);
+  const [rosterError,setRosterError]=useState("");
+  const rosterRequest=useRef(0);
   const [studentId,setStudentId]=useState("");
   const [reviewMode,setReviewMode]=useState<"auto"|"written">("auto");
   const [title,setTitle]=useState("");
@@ -125,18 +128,28 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
   const [draft,setDraft]=useState(emptyProblem);
   const [status,setStatus]=useState(created?"Кабинет создан. Сохрани ключ для входа с другого устройства.":"");
   const [busy,setBusy]=useState(false);
+  const reloadRoster=useCallback(async()=>{
+    const version=++rosterRequest.current;
+    setRosterPending(true);setRosterError("");
+    try{
+      const {result}=await schoolApi<{result:StudentEntry[]}>("student",{action:"teacher-list-students",key:secret});
+      if(version===rosterRequest.current)setStudents(result);
+    }catch(error){if(version===rosterRequest.current)setRosterError(errorText(error));}
+    finally{if(version===rosterRequest.current)setRosterPending(false);}
+  },[secret]);
   useEffect(()=>{
     if(!secret)return;
+    void reloadRoster();
     let current=true;
-    Promise.all([api<{assignments:TeacherList}>({action:"teacher-list",key:secret}),
-      schoolApi<{result:StudentEntry[]}>("student",{action:"teacher-list-students",key:secret})])
-      .then(([value,accounts])=>{if(current){
-        setAssignments(old=>[...new Map([...value.assignments,...old].map(item=>[item.code,item])).values()]);
-        setStudents(old=>[...new Map([...old,...accounts.result].map(student=>[student.id,student])).values()]);
-      }})
+    api<{assignments:TeacherList}>({action:"teacher-list",key:secret})
+      .then(value=>{if(current)setAssignments(old=>[...new Map([...value.assignments,...old].map(item=>[item.code,item])).values()]);})
       .catch(error=>{if(current)setStatus(errorText(error));});
-    return ()=>{current=false;};
-  },[secret]);
+    return ()=>{current=false;rosterRequest.current++;};
+  },[secret,reloadRoster]);
+  function addToRoster(entry:StudentEntry){
+    setStudents(old=>[...new Map([...old,entry].map(student=>[student.id,student])).values()]);
+    void reloadRoster();
+  }
   async function act(work:()=>Promise<void>){
     setStatus("");setBusy(true);
     try{await work();}catch(error){setStatus(errorText(error));}finally{setBusy(false);}
@@ -168,10 +181,10 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
         <label>Секретный ключ<input value={typed} onChange={event=>setTyped(event.target.value)} maxLength={48} spellCheck={false} type="password" autoComplete="off"/></label><button className="button outline" disabled={busy||typed.trim().length!==48}>Войти</button>
       </form>
     </section>:<>
-      <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");setVisible(false);setStatus("Вы вышли из кабинета на этом устройстве.");}}>Выйти из кабинета преподавателя</button></div></div>
+      <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");}}>Сменить ключ или выйти</button></div></div>
         {visible&&<label>Секретный ключ<input readOnly value={secret} onFocus={event=>event.target.select()}/></label>}
       </section>
-      <TeacherStudents key={secret} secret={secret} students={students} onChange={setStudents} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
+      <TeacherStudents key={secret} secret={secret} students={students} onChange={addToRoster} pending={rosterPending} loadError={rosterError} reload={()=>void reloadRoster()} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
       <TeacherWrittenWork key={secret} secret={secret}/>
       <div className="lab-columns profile-columns section" id="new-assignment">
         <section className="panel form-panel"><h2>Новый вариант</h2>
