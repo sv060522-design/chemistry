@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { lessonById, lessons } from "../content/lessons";
 import type { TeacherStudent } from "../lib/student";
 import { publicExercises } from "../lib/task-index";
@@ -26,6 +26,7 @@ function exerciseStatus(student:TeacherStudent,id:string):Status {
 }
 
 export function TeacherProgress({student,onAttemptHistory}:{student:TeacherStudent;onAttemptHistory:(id:string)=>void}) {
+  const topicField=useId();
   const [filter,setFilter]=useState<Status|"all">("all");
   const [topic,setTopic]=useState("");
   const [limit,setLimit]=useState(pageSize);
@@ -37,10 +38,10 @@ export function TeacherProgress({student,onAttemptHistory}:{student:TeacherStude
 
   return <section className="work-stack" aria-labelledby="student-task-title">
     <h4 id="student-task-title">Прогресс по задачам</h4>
-    <label>Тема<select value={topic} onChange={event=>{setTopic(event.target.value);setLimit(pageSize);}}>
+    <div><label htmlFor={topicField}>Тема</label><select id={topicField} value={topic} onChange={event=>{setTopic(event.target.value);setLimit(pageSize);}}>
       <option value="">Все темы</option>
       {lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}
-    </select></label>
+    </select></div>
     <div className="tabs" role="group" aria-label="Статус задачи">
       {(["all",...Object.keys(statuses)] as ("all"|Status)[]).map(status=><button type="button" className={filter===status?"selected":""}
         key={status} aria-pressed={filter===status} onClick={()=>{setFilter(status);setLimit(pageSize);}}>
