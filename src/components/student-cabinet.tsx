@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { lessons, lessonById } from "../content/lessons";
 import { newProgress } from "../lib/progress";
 import { schoolApi, schoolError } from "../lib/school-client";
-import type { StudentEntry, StudentHome, TeacherStudent } from "../lib/student";
+import type { StudentHome, TeacherRosterEntry, TeacherStudent } from "../lib/student";
 import { publicExerciseById } from "../lib/task-index";
 import { maxWorkBytes, maxWorkFiles, type WorkFile, type WorkUpload, type WrittenWork } from "../lib/written-work";
+import { TeacherProgress } from "./teacher-progress";
 import { useProgress } from "./progress-context";
 import { PageIntro } from "./ui";
 
@@ -245,14 +246,24 @@ function ProgressSharing({secret,connected,onRevoked}:{secret:string;connected:n
   </details>;
 }
 
-export function TeacherStudents({secret,students,onChange,onAssign,pending,loadError,reload}:{secret:string;students:StudentEntry[];onChange:(entry:StudentEntry)=>void;onAssign:(id:string)=>void;pending:boolean;loadError:string;reload:()=>void}) {
+type TeacherStudentsProps={
+  secret:string;students:TeacherRosterEntry[];
+  onChange:(entry:TeacherRosterEntry)=>void;
+  onRemoved:(id:string,removedAssignments:string[])=>void;
+  onAssign:(id:string)=>void;pending:boolean;loadError:string;reload:()=>void;
+};
+const shortProfileId=(id:string)=>id.slice(0,6).toUpperCase();
+export function TeacherStudents({secret,students,onChange,onRemoved,onAssign,pending,loadError,reload}:TeacherStudentsProps) {
   const [alias,setAlias]=useState("");
   const [newKey,setNewKey]=useState("");
   const [connectCode,setConnectCode]=useState("");
   const [recoveryKey,setRecoveryKey]=useState("");
   const [active,setActive]=useState<TeacherStudent>();
+  const [confirmRemoval,setConfirmRemoval]=useState(false);
   const [note,setNote]=useState("");
   const [onlyErrors,setOnlyErrors]=useState(true);
+  const [historyExercise,setHistoryExercise]=useState("");
+  const historyHeading=useRef<HTMLHeadingElement>(null);
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
   async function perform(task:()=>Promise<void>){
@@ -261,15 +272,25 @@ export function TeacherStudents({secret,students,onChange,onAssign,pending,loadE
   }
   async function view(id:string){
     const {result}=await schoolApi<{result:TeacherStudent}>("student",{action:"teacher-student",key:secret,studentId:id});
-    setActive(result);setNote(result.note);
+    setActive(result);setNote(result.note);setConfirmRemoval(false);setHistoryExercise("");
   }
   async function connect(recovery:boolean){
     const access=recovery?{action:"recover-progress",studentKey:recoveryKey.trim().toLowerCase()}:{action:"connect-progress",code:connectCode.trim().toLowerCase()};
-    const {result}=await schoolApi<{result:StudentEntry}>("student",{...access,key:secret});
+    const {result}=await schoolApi<{result:TeacherRosterEntry}>("student",{...access,key:secret});
     onChange(result);setConnectCode("");setRecoveryKey("");
     setStatus(`${result.alias} добавлен в список. История обучения доступна.`);
     await view(result.id);
   }
+  async function removeStudent(profile:TeacherStudent) {
+    if(profile.owned&&profile.activity===null)return;
+    const {result}=await schoolApi<{result:true|{removedAssignments:string[]}}>("student",profile.owned
+      ? {action:"teacher-delete-student",key:secret,studentId:profile.id,alias:profile.alias,activity:profile.activity}
+      : {action:"teacher-disconnect-student",key:secret,studentId:profile.id});
+    setActive(undefined);setConfirmRemoval(false);
+    onRemoved(profile.id,result===true?[]:result.removedAssignments);
+    setStatus(profile.owned?"Профиль удалён.":"Подключение отключено. Профиль ученика сохранён.");
+  }
+  const visibleHistory=active?.history.filter(attempt=>(!onlyErrors||!attempt.correct)&&(!historyExercise||attempt.exercise===historyExercise))??[];
   return <section className="panel form-panel section" aria-label="Ученики">
     <div className="section-heading"><div><h2>Ученики</h2><p>Открой историю чтения и попыток каждого ученика.</p></div><button className="button outline" type="button" disabled={pending} onClick={reload}>Обновить список учеников</button></div>
     {pending&&<p role="status">Загружаем список…</p>}
@@ -290,7 +311,7 @@ export function TeacherStudents({secret,students,onChange,onAssign,pending,loadE
       </form>
     </details>
     <form className="inline-form" onSubmit={event=>{event.preventDefault();void perform(async()=>{
-      const entry=await schoolApi<{result:StudentEntry;key:string}>("student",{action:"teacher-add-student",key:secret,alias:alias.trim()});
+      const entry=await schoolApi<{result:TeacherRosterEntry;key:string}>("student",{action:"teacher-add-student",key:secret,alias:alias.trim()});
       setNewKey(entry.key);onChange(entry.result);setAlias("");setStatus("Аккаунт создан. Передай ученику его ключ.");
     });}}>
       <label>Псевдоним нового ученика<input value={alias} maxLength={24} onChange={event=>setAlias(event.target.value)} placeholder="Например, Андрюша"/></label>
@@ -298,22 +319,48 @@ export function TeacherStudents({secret,students,onChange,onAssign,pending,loadE
     </form>
     {newKey&&<div className="notice"><label>Ключ ученика<input readOnly value={newKey} onFocus={event=>event.target.select()}/></label><div className="actions"><button type="button" className="button outline" onClick={()=>void perform(async()=>{await navigator.clipboard.writeText(newKey);setStatus("Ключ скопирован.");})}>Скопировать ключ</button><button type="button" className="text-link" onClick={()=>setNewKey("")}>Скрыть ключ</button></div></div>}
     {status&&<p role="status" className="notice">{status}</p>}
-    {!!students.length&&<div className="actions">{students.map(student=><button type="button" className={`button ${active?.id===student.id?"primary":"outline"}`} key={student.id} disabled={busy} onClick={()=>void perform(()=>view(student.id))}>{student.alias}</button>)}</div>}
+    {!!students.length&&<div className="actions pupil-roster">{students.map(student=>{
+      const duplicate=students.some(other=>other.id!==student.id&&other.alias===student.alias);
+      return <button type="button" className={`button ${active?.id===student.id?"primary":"outline"}`} key={student.id} disabled={busy}
+        aria-pressed={active?.id===student.id} onClick={()=>void perform(()=>view(student.id))}>
+        <span>{student.alias}</span>
+        {duplicate&&<small>{formatDate(student.createdAt)} · {shortProfileId(student.id)}{student.owned?"":" · подключён"}</small>}
+      </button>;
+    })}</div>}
     {active&&<div className="work-stack">
-      <div className="section-heading"><div><h3>{active.alias}</h3><p>Прочитано уроков · {active.read.length} из {lessons.length}. Решено задач · {Object.values(active.attempts).filter(item=>item.right).length}</p></div><button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button></div>
+      <div className="section-heading">
+        <div><h3>{active.alias}</h3><p>Профиль {shortProfileId(active.id)} · создан {formatDate(active.createdAt)}{active.owned?"":" · подключён"}</p></div>
+        <div className="actions">
+          <button type="button" className="button outline" disabled={busy} onClick={()=>void perform(()=>view(active.id))}>Обновить прогресс</button>
+          <button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button>
+        </div>
+      </div>
+      <p>Прочитано уроков · {active.read.length} из {lessons.length}. Решено задач · {Object.values(active.attempts).filter(item=>item.right).length}. Попыток · {Object.values(active.attempts).reduce((total,attempt)=>total+attempt.count,0)}.</p>
       <details className="disclosure"><summary>Прочитанные уроки</summary>
         {active.read.length?<ul>{active.read.map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
       </details>
-      <details className="disclosure"><summary>Задачи и число попыток</summary>
-        <ul>{Object.entries(active.attempts).map(([id,result])=><li key={id}>{publicExerciseById.get(id)?.title??active.history.find(attempt=>attempt.exercise===id)?.title??id} · {result.right?"решена":"есть ошибка"} · попыток {result.count}</li>)}</ul>
-      </details>
+      <TeacherProgress key={active.id} student={active} onAttemptHistory={id=>{
+        setHistoryExercise(id);setOnlyErrors(false);historyHeading.current?.focus();
+      }}/>
+      <h4 ref={historyHeading} tabIndex={-1}>История попыток</h4>
+      {historyExercise&&<div className="actions"><strong>{publicExerciseById.get(historyExercise)?.title}</strong><button type="button" className="text-link" onClick={()=>setHistoryExercise("")}>По всем задачам</button></div>}
       <label className="check-label"><input type="checkbox" checked={onlyErrors} onChange={event=>setOnlyErrors(event.target.checked)}/> Показывать только ошибки</label>
-      <div className="work-stack">{active.history.filter(attempt=>!onlyErrors||!attempt.correct).map(attempt=><details className="history-item" key={attempt.id}><summary><span>{attempt.title??publicExerciseById.get(attempt.exercise)?.title??attempt.exercise}</span><small>{formatDate(attempt.at)} · {attempt.correct?"верно":"есть ошибка"}</small></summary>
+      <div className="work-stack">{visibleHistory.map(attempt=><details className="history-item" key={attempt.id}><summary><span>{attempt.title??publicExerciseById.get(attempt.exercise)?.title??attempt.exercise}</span><small>{formatDate(attempt.at)} · {attempt.correct?"верно":"есть ошибка"}</small></summary>
         <ul>{attempt.details.map((field,index)=><li key={index}>{field.label} · {field.value} {field.unit} · {field.mark==="correct"?"верно":field.mark==="unit"?"неверная размерность":"нужно перепроверить"}</li>)}</ul></details>)}</div>
-      {!active.history.some(attempt=>!onlyErrors||!attempt.correct)&&<p>Попыток с таким фильтром пока нет.</p>}
+      {!visibleHistory.length&&<p>Попыток с таким фильтром пока нет.</p>}
       <form onSubmit={event=>{event.preventDefault();void perform(async()=>{await schoolApi("student",{action:"teacher-note",key:secret,studentId:active.id,note});setStatus("Заметка сохранена.");});}}>
         <label>Твоя заметка об ученике<textarea value={note} maxLength={1500} onChange={event=>setNote(event.target.value)}/></label><button className="button outline" disabled={busy}>Сохранить заметку</button>
       </form>
+      {confirmRemoval?<section className="notice error work-stack" aria-labelledby="remove-student-title">
+        <h4 id="remove-student-title">{active.owned?"Удалить профиль навсегда?":"Отключить ученика?"}</h4>
+        <p><strong>{active.alias}</strong> · {shortProfileId(active.id)} · создан {formatDate(active.createdAt)}</p>
+        {active.activity?<p>Будут удалены отметки уроков ({active.activity.reads}), попытки ({active.activity.attempts}), назначенные варианты ({active.activity.assigned}), результаты вариантов ({active.activity.submitted}) и письменные работы с файлами ({active.activity.written}). Действие необратимо.</p>:
+          <p>Исчезнет доступ к истории и новым работам из банка. Профиль сохранится у ученика и его основного преподавателя.</p>}
+        <div className="actions">
+          <button type="button" className="button outline" disabled={busy} onClick={()=>setConfirmRemoval(false)}>Отмена</button>
+          <button type="button" className="button danger-button" disabled={busy} onClick={()=>void perform(()=>removeStudent(active))}>{active.owned?"Удалить навсегда":"Отключить"}</button>
+        </div>
+      </section>:<button type="button" className="text-link danger" disabled={busy} onClick={()=>setConfirmRemoval(true)}>{active.owned?"Удалить профиль":"Убрать из моего списка"}</button>}
     </div>}
   </section>;
 }
@@ -344,17 +391,22 @@ function ReviewPanel({work,secret,onSaved}:{work:WrittenWork;secret:string;onSav
     </form>
   </details>;
 }
-export function TeacherWrittenWork({secret}:{secret:string}) {
+export function TeacherWrittenWork({secret,refreshVersion}:{secret:string;refreshVersion:number}) {
   const [works,setWorks]=useState<WrittenWork[]>([]);
   const [status,setStatus]=useState("");
   const [pending,setPending]=useState(false);
+  const request=useRef(0);
   async function refresh(){
+    const version=++request.current;
     setPending(true);setStatus("");
-    try{setWorks((await schoolApi<{works:WrittenWork[]}>("work",{action:"teacher-list",key:secret})).works);}
-    catch(reason){setStatus(schoolError(reason));}
-    finally{setPending(false);}
+    try{
+      const {works:next}=await schoolApi<{works:WrittenWork[]}>("work",{action:"teacher-list",key:secret});
+      if(version===request.current)setWorks(next);
+    }
+    catch(reason){if(version===request.current)setStatus(schoolError(reason));}
+    finally{if(version===request.current)setPending(false);}
   }
-  useEffect(()=>{void refresh();},[secret]);
+  useEffect(()=>{void refresh();return()=>{request.current++;};},[secret,refreshVersion]);
   return <section className="section" id="written-reviews">
     <div className="section-heading"><div><h2>Письменные работы на проверку</h2><p>Скачай фото, добавь замечания по шагам и приложи файл с исправлениями.</p></div><button className="button outline" disabled={pending} onClick={()=>void refresh()}>Обновить</button></div>
     {status&&<p role="status" className="notice error">{status}</p>}

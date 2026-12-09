@@ -3,6 +3,19 @@ alter table chemistry_private.student_attempt add column if not exists task_titl
 alter table chemistry_private.submission add column if not exists student_hash text references chemistry_private.student_access(owner_hash) on delete cascade;
 create unique index if not exists submission_student_assignment on chemistry_private.submission(student_hash,code) where student_hash is not null;
 
+create or replace function chemistry_private.student_activity(student_owner text, imported jsonb)
+returns jsonb language sql stable set search_path = '' as $$
+    select jsonb_build_object(
+        'reads', (select count(*) from chemistry_private.student_read r where r.student_hash=student_owner),
+        'attempts', (select count(*) from chemistry_private.student_attempt a where a.student_hash=student_owner)
+            + coalesce((select sum((entry.value->>'count')::int) from jsonb_each(imported) as entry),0),
+        'written', (select count(*) from chemistry_private.written_work w where w.student_hash=student_owner),
+        'submitted', (select count(*) from chemistry_private.submission b where b.student_hash=student_owner),
+        'assigned', (select count(*) from chemistry_private.assignment a where a.assigned_student_hash=student_owner and not (a.content ? 'bankExercise'))
+    );
+$$;
+revoke all on function chemistry_private.student_activity(text,jsonb) from public, anon, authenticated;
+
 create or replace function chemistry_private.chem_student_request(
     gate text, operation text, actor text, payload jsonb
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -14,6 +27,7 @@ declare
     read_lessons jsonb;
     target_hash text;
     shared_note text;
+    assigned_codes jsonb;
     target_code text := payload->>'code';
 begin
     if gate is null or length(gate) <> 64 or not exists (
@@ -88,7 +102,7 @@ begin
         if operation='connect-progress' then
             delete from chemistry_private.progress_invitation i where i.student_hash=student.owner_hash;
         end if;
-        return jsonb_build_object('id',student.id,'alias',student.alias);
+        return jsonb_build_object('id',student.id,'alias',student.alias,'createdAt',student.created_at,'owned',student.teacher_hash=actor);
     end if;
 
     if operation = 'revoke-progress' then
@@ -106,15 +120,37 @@ begin
         end if;
         insert into chemistry_private.student_access(owner_hash,teacher_hash,alias)
         values (payload->>'owner',actor,payload->>'alias') returning * into student;
-        return jsonb_build_object('id',student.id,'alias',student.alias);
+        return jsonb_build_object('id',student.id,'alias',student.alias,'createdAt',student.created_at,'owned',student.teacher_hash=actor);
     end if;
 
     if operation = 'teacher-list-students' then
         if not exists (select 1 from chemistry_private.teacher t where t.owner_hash = actor) then return null; end if;
-        select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'alias',s.alias) order by s.created_at),'[]'::jsonb) into result
+        select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'alias',s.alias,'createdAt',s.created_at,'owned',s.teacher_hash=actor)
+            order by s.created_at,s.id),'[]'::jsonb) into result
         from chemistry_private.student_access s where s.teacher_hash = actor
             or exists(select 1 from chemistry_private.progress_access p where p.student_hash=s.owner_hash and p.teacher_hash=actor);
         return result;
+    end if;
+
+    if operation = 'teacher-disconnect-student' then
+        delete from chemistry_private.progress_access p using chemistry_private.student_access s
+        where s.id=(payload->>'studentId')::uuid and s.owner_hash=p.student_hash and p.teacher_hash=actor;
+        return to_jsonb(found);
+    end if;
+
+    if operation = 'teacher-delete-student' then
+        perform pg_advisory_xact_lock(91674203);
+        select s.* into student from chemistry_private.student_access s
+        where s.id=(payload->>'studentId')::uuid and s.teacher_hash=actor for update of s;
+        if not found then return null; end if;
+        if student.alias is distinct from payload->>'alias'
+            or chemistry_private.student_activity(student.owner_hash,student.imported) is distinct from payload->'activity' then
+            return jsonb_build_object('status','changed');
+        end if;
+        select coalesce(jsonb_agg(a.code),'[]'::jsonb) into assigned_codes
+        from chemistry_private.assignment a where a.assigned_student_hash=student.owner_hash and a.owner_hash=actor;
+        delete from chemistry_private.student_access s where s.owner_hash=student.owner_hash and s.teacher_hash=actor;
+        return jsonb_build_object('removedAssignments',assigned_codes);
     end if;
 
     if operation = 'teacher-assign' then
@@ -193,7 +229,29 @@ begin
             if operation = 'teacher-student' then
                 select p.note into shared_note from chemistry_private.progress_access p
                 where p.student_hash=student.owner_hash and p.teacher_hash=actor;
-                return result || jsonb_build_object('note',case when student.teacher_hash=actor then student.note else coalesce(shared_note,'') end, 'history',(
+                return result || jsonb_build_object(
+                    'createdAt',student.created_at,'owned',student.teacher_hash=actor,
+                    'activity',case when student.teacher_hash=actor then chemistry_private.student_activity(student.owner_hash,student.imported) else null end,
+                    'note',case when student.teacher_hash=actor then student.note else coalesce(shared_note,'') end,
+                    'writtenProgress',(
+                        select coalesce(jsonb_object_agg(a.content->>'bankExercise',
+                            case when w.reviewed_at is null then 'pending' else 'reviewed' end),'{}'::jsonb)
+                        from chemistry_private.written_work w join chemistry_private.assignment a on a.code=w.code
+                        where w.student_hash=student.owner_hash and a.content ? 'bankExercise'
+                    ),
+                    'personalVariants',(
+                        select coalesce(jsonb_agg(jsonb_build_object(
+                            'code',a.code,'title',a.content->>'title',
+                            'status',case when w.reviewed_at is not null then 'reviewed' when w.id is not null then 'pending'
+                                when b.student_hash is not null then 'done' else 'assigned' end,
+                            'score',coalesce(w.score,b.correct),'maxScore',coalesce(w.max_score,b.total)
+                        ) order by a.created_at desc),'[]'::jsonb)
+                        from chemistry_private.assignment a
+                        left join chemistry_private.written_work w on w.code=a.code and w.student_hash=student.owner_hash
+                        left join chemistry_private.submission b on b.code=a.code and b.student_hash=student.owner_hash
+                        where a.assigned_student_hash=student.owner_hash and a.owner_hash=actor and not (a.content ? 'bankExercise')
+                    ),
+                    'history',(
                     select coalesce(jsonb_agg(entry order by submitted desc),'[]'::jsonb) from (
                         select a.created_at as submitted, jsonb_build_object(
                             'id',a.id,'exercise',a.exercise,'title',a.task_title,'correct',a.correct,'details',a.details,'at',a.created_at

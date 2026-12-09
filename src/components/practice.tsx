@@ -6,7 +6,7 @@ import { CheckCircle2, ChevronRight, ClipboardList, Lightbulb, RotateCcw, Shuffl
 import { useState } from "react";
 import { lessonById, lessons } from "../content/lessons";
 import { archives, type PublicExercise } from "../content/task-types";
-import { publicExercises } from "../lib/task-index";
+import { publicExerciseById, publicExercises } from "../lib/task-index";
 import { unitOptions, type AnswerInput } from "../lib/answers";
 import type { FieldMark } from "../lib/student";
 import type { PracticeResult } from "../lib/practice-result";
@@ -144,17 +144,18 @@ export function PracticePage({olympiad=false}:{olympiad?:boolean}) {
   const initialMode=modes.find(([id])=>id===params.get("mode"))?.[0] ?? (olympiad ? "olymp":"practice");
   const initialTopic=lessonById.has(params.get("topic") ?? "") ? params.get("topic")! : "";
   const workbook=params.get("source")==="workbook";
+  const exercise=publicExerciseById.get(params.get("exercise")??"");
   const archive=params.get("archive")??"";
   const initialRegion=Object.hasOwn(archives,archive)?archive:"";
-  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}/${workbook}/${initialRegion}`} initialRegion={initialRegion} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad} workbook={workbook}/>;
+  return <PracticeWorkspace key={`${initialMode}/${initialTopic}/${olympiad}/${workbook}/${initialRegion}/${exercise?.id??""}`} initialExercise={exercise} initialRegion={initialRegion} initialMode={initialMode} initialTopic={initialTopic} olympiad={olympiad} workbook={workbook}/>;
 }
-function PracticeWorkspace({initialMode,initialTopic,initialRegion,olympiad,workbook}:{initialMode:Mode;initialTopic:string;initialRegion:string;olympiad:boolean;workbook:boolean}) {
+function PracticeWorkspace({initialMode,initialTopic,initialRegion,initialExercise,olympiad,workbook}:{initialMode:Mode;initialTopic:string;initialRegion:string;initialExercise?:PublicExercise;olympiad:boolean;workbook:boolean}) {
   const {current}=useProgress();
   const [mode,setMode]=useState(initialMode);
   const [topic,setTopic]=useState(initialTopic);
   const [level,setLevel]=useState("");
   const [region,setRegion]=useState(initialRegion);
-  const [selected,setSelected]=useState<PublicExercise>();
+  const [selected,setSelected]=useState(initialExercise);
   const [variant,setVariant]=useState<PublicExercise[]>();
   const [shown,setShown]=useState(12);
   const [onlyWorkbook,setOnlyWorkbook]=useState(workbook);

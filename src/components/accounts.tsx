@@ -11,7 +11,7 @@ import { useProgress } from "./progress-context";
 import { FieldInput } from "./practice";
 import { PageIntro } from "./ui";
 import { schoolApi } from "../lib/school-client";
-import type { StudentEntry } from "../lib/student";
+import type { TeacherRosterEntry } from "../lib/student";
 import { TeacherStudents, TeacherWrittenWork, WrittenSubmission } from "./student-cabinet";
 
 async function api<T>(data:object):Promise<T> {
@@ -115,11 +115,12 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
   const [typed,setTyped]=useState("");
   const [visible,setVisible]=useState(created);
   const [assignments,setAssignments]=useState<TeacherList>([]);
-  const [students,setStudents]=useState<StudentEntry[]>([]);
+  const [students,setStudents]=useState<TeacherRosterEntry[]>([]);
   const [rosterPending,setRosterPending]=useState(!!secret);
   const [rosterError,setRosterError]=useState("");
   const rosterRequest=useRef(0);
   const [studentId,setStudentId]=useState("");
+  const [reviewRefresh,setReviewRefresh]=useState(0);
   const [reviewMode,setReviewMode]=useState<"auto"|"written">("auto");
   const [title,setTitle]=useState("");
   const [builtIn,setBuiltIn]=useState<string[]>([]);
@@ -132,7 +133,7 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
     const version=++rosterRequest.current;
     setRosterPending(true);setRosterError("");
     try{
-      const {result}=await schoolApi<{result:StudentEntry[]}>("student",{action:"teacher-list-students",key:secret});
+      const {result}=await schoolApi<{result:TeacherRosterEntry[]}>("student",{action:"teacher-list-students",key:secret});
       if(version===rosterRequest.current)setStudents(result);
     }catch(error){if(version===rosterRequest.current)setRosterError(errorText(error));}
     finally{if(version===rosterRequest.current)setRosterPending(false);}
@@ -146,9 +147,19 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
       .catch(error=>{if(current)setStatus(errorText(error));});
     return ()=>{current=false;rosterRequest.current++;};
   },[secret,reloadRoster]);
-  function addToRoster(entry:StudentEntry){
+  function addToRoster(entry:TeacherRosterEntry){
     setStudents(old=>[...new Map([...old,entry].map(student=>[student.id,student])).values()]);
     void reloadRoster();
+  }
+  function removeFromRoster(id:string,removedAssignments:string[]){
+    setStudents(old=>old.filter(student=>student.id!==id));
+    setStudentId(old=>old===id?"":old);
+    setAssignments(old=>old.filter(assignment=>!removedAssignments.includes(assignment.code)));
+    setReviewRefresh(old=>old+1);
+    void reloadRoster();
+    void api<{assignments:TeacherList}>({action:"teacher-list",key:secret})
+      .then(value=>setAssignments(value.assignments))
+      .catch(error=>setStatus(errorText(error)));
   }
   async function act(work:()=>Promise<void>){
     setStatus("");setBusy(true);
@@ -184,8 +195,8 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
       <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");}}>Сменить ключ или выйти</button></div></div>
         {visible&&<label>Секретный ключ<input readOnly value={secret} onFocus={event=>event.target.select()}/></label>}
       </section>
-      <TeacherStudents key={secret} secret={secret} students={students} onChange={addToRoster} pending={rosterPending} loadError={rosterError} reload={()=>void reloadRoster()} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
-      <TeacherWrittenWork key={secret} secret={secret}/>
+      <TeacherStudents key={secret} secret={secret} students={students} onChange={addToRoster} onRemoved={removeFromRoster} pending={rosterPending} loadError={rosterError} reload={()=>void reloadRoster()} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
+      <TeacherWrittenWork key={secret} secret={secret} refreshVersion={reviewRefresh}/>
       <div className="lab-columns profile-columns section" id="new-assignment">
         <section className="panel form-panel"><h2>Новый вариант</h2>
           <label>Кому назначить<select value={studentId} onChange={event=>setStudentId(event.target.value)}><option value="">Тем, у кого есть ссылка</option>{students.map(student=><option key={student.id} value={student.id}>{student.alias}</option>)}</select></label>

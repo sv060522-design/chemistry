@@ -250,3 +250,19 @@ input[type="checkbox"]{width:17px;min-height:0;height:17px;accent-color:#6445d5}
   .cabinet-grid{grid-template-columns:1fr}.cabinet-card{padding:18px;gap:12px}
   .cabinet-switch{max-width:48vw;padding-inline:8px;gap:5px;font-size:.79rem}
 }
+
+.pupil-roster .button{display:grid;justify-items:start;gap:3px;overflow-wrap:anywhere}
+.pupil-roster .button small{font-size:.72rem;font-weight:650}
+.danger-button{background:#a32938;color:white}
+.danger-button:hover{background:#82212d;color:white}
+#remove-student-title{margin:0}
+
+.pupil-task-list{list-style:none;padding:0;margin:0}
+.pupil-task-list li{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+.pupil-task-list li>div{flex:1 1 11rem;min-width:0;overflow-wrap:anywhere}
+.pupil-task-list small{display:block;color:var(--muted)}
+.pupil-task-status{font-size:.77rem;font-weight:800;border-radius:8px;padding:4px 8px;background:#edf0f5;color:#46536b}
+.pupil-task-status.done{background:#e2f5ee;color:#08634e}
+.pupil-task-status.mistakes{background:#fae8e9;color:#8f2334}
+.pupil-task-status.review{background:#fff0dd;color:#854006}
+.work-stack h4{margin:0}
