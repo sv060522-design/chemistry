@@ -12,6 +12,7 @@ import type { FieldMark } from "../lib/student";
 import type { PracticeResult } from "../lib/practice-result";
 import { schoolApi, schoolError } from "../lib/school-client";
 import { recordAttempt } from "../lib/progress";
+import { ArchivePicker, PaperDocument, paperKey } from "./municipal-archive";
 import { WrittenSubmission } from "./student-cabinet";
 import { useProgress } from "./progress-context";
 import { PageIntro, pretty, SourceNotice } from "./ui";
@@ -56,8 +57,9 @@ export function FieldInput({field,value,onChange,feedback,id,disabled}:{
 function ExerciseSource({exercise}:{exercise:PublicExercise}) {
   if(exercise.workbook)return <SourceNotice><strong>Авторская тетрадь ХимЛаб · Программа 05</strong><br/>Задание {exercise.workbook}</SourceNotice>;
   if (!exercise.source) return null;
+  if(paperKey(exercise.id))return <PaperDocument exerciseId={exercise.id}/>;
   const archive=archives[exercise.source.region];
-  return <SourceNotice><strong>ВсОШ · Муниципальный этап{archive.area ? ` · ${archive.area}` : ""}</strong><br/>{archive.year}, 7–8 классы, № {exercise.source.number} · тренировочная версия{archive.tasks&&<><br/><a href={exercise.source.page?`${archive.tasks}#page=${exercise.source.page}`:archive.tasks} target="_blank" rel="noreferrer">{exercise.source.page?`Оригинал · страница ${exercise.source.page}`:"Оригинальный комплект"}</a></>}</SourceNotice>;
+  return <SourceNotice><strong>ВсОШ · Муниципальный этап{archive.area ? ` · ${archive.area}` : ""}</strong><br/>{archive.year}, {archive.grade}, № {exercise.source.number} · тренировочная версия{archive.tasks&&<><br/><a href={exercise.source.page?`${archive.tasks}#page=${exercise.source.page}`:archive.tasks} target="_blank" rel="noreferrer">{exercise.source.page?`Оригинал · страница ${exercise.source.page}`:"Оригинальный комплект"}</a></>}</SourceNotice>;
 }
 function Solution({solution}:{solution:NonNullable<PracticeResult["solution"]>}) {
   return <div className="solution"><h3>Пошаговое решение</h3><ol>{solution.steps.map((step,index)=><li key={index}>{step}</li>)}</ol>
@@ -65,7 +67,7 @@ function Solution({solution}:{solution:NonNullable<PracticeResult["solution"]>})
     <div className="mistake"><Lightbulb size={19}/><div><strong>Частая ошибка</strong><p>{solution.error}</p></div></div>
   </div>;
 }
-function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>void}) {
+function SingleExercise({exercise,onBack,backHref}:{exercise:PublicExercise;onBack:()=>void;backHref?:string}) {
   const {current,change,ready,role}=useProgress();
   const [values,setValues]=useState<AnswerInput[]>([]);
   const [feedback,setFeedback]=useState<PracticeResult>();
@@ -82,7 +84,7 @@ function SingleExercise({exercise,onBack}:{exercise:PublicExercise;onBack:()=>vo
     } catch(reason){setError(schoolError(reason));} finally{setBusy(false);}
   }
   return <section className="panel exercise-detail">
-    <div className="section-heading"><button className="text-link" onClick={onBack}>К списку задач</button><span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":levels[exercise.level]}</span></div>
+    <div className="section-heading">{backHref?<Link className="text-link" href={backHref}>К списку задач</Link>:<button className="text-link" onClick={onBack}>К списку задач</button>}<span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":levels[exercise.level]}</span></div>
     <h2>{exercise.title}</h2><p className="multiline">{exercise.prompt}</p>
     <ExerciseSource exercise={exercise}/>
     {exercise.writtenOnly ? <WrittenSubmission exercise={exercise.id}/> :
@@ -159,31 +161,33 @@ function PracticeWorkspace({initialMode,initialTopic,initialRegion,initialExerci
   const [variant,setVariant]=useState<PublicExercise[]>();
   const [shown,setShown]=useState(12);
   const [onlyWorkbook,setOnlyWorkbook]=useState(workbook);
+  const isArchive=olympiad&&mode==="olymp";
+  const [format,setFormat]=useState("");
   const bank=publicExercises.filter(exercise=>
+    (!isArchive || (!paperKey(exercise.id) && (!format || Boolean(exercise.writtenOnly)===(format==="written")))) &&
     (!topic || exercise.topic===topic) && (!level || exercise.level===level) && (!onlyWorkbook || exercise.workbook!==undefined) &&
     (mode!=="olymp" || Boolean(exercise.source)) &&
     (mode==="written" ? exercise.writtenOnly : mode==="olymp"||mode==="study"||mode==="practice"||!exercise.writtenOnly) &&
     (!region || mode!=="olymp" || exercise.source?.region===region) &&
     (mode!=="errors" || current.progress.attempts[exercise.id]?.right===false)
   );
-  if (selected) return <SingleExercise key={selected.id} exercise={selected} onBack={()=>setSelected(undefined)}/>;
+  if (selected) return <SingleExercise key={selected.id} exercise={selected} onBack={()=>setSelected(undefined)}
+    backHref={initialExercise && isArchive ? region ? `/olympiad?archive=${region}` : "/olympiad" : undefined}/>;
   if (variant) return <Variant list={variant} mode={mode} onBack={()=>setVariant(undefined)}/>;
   return <>
-    <PageIntro title={olympiad?"Олимпиадная подготовка":"Задачи по химии"} description={olympiad?"Тренировочные версии задач ВсОШ для 7–8 классов и письменные задания с разбором после проверки.":"Выбери тему и режим. Химические формулы, вычисления и единицы измерения проверяются по шагам."} icon={olympiad?Trophy:ClipboardList}/>
-    {olympiad&&<nav className="tabs archive-tabs" aria-label="Архивные комплекты">{Object.entries(archives).map(([id,source])=><Link className={region===id?"selected":""} key={id} href={`/olympiad?archive=${id}`}>{source.area||"Регион не указан"} · {source.year}</Link>)}<Link href="/practice?source=workbook">Тетрадь 05</Link></nav>}
-    {olympiad&&region&&<p className="section-footer"><a className="text-link" href={archives[region as keyof typeof archives].tasks} target="_blank" rel="noreferrer">Открыть полный оригинал комплекта</a></p>}
-    <div className="tabs" aria-label="Режим задач">{modes.map(([id,label])=><button type="button" key={id} className={mode===id?"selected":""} aria-pressed={mode===id} onClick={()=>{setMode(id);setLevel("");setShown(12);if(id==="olymp"||id==="written")setOnlyWorkbook(false);}}>{label}</button>)}</div>
+    <PageIntro title={olympiad?"Олимпиадная подготовка":"Задачи по химии"} description={olympiad?"Муниципальный этап ВсОШ по химии. Выбери год и отправь решение всего варианта в виде фото или PDF. Отдельные задания можно решать ниже.":"Выбери тему и режим. Химические формулы, вычисления и единицы измерения проверяются по шагам."} icon={olympiad?Trophy:ClipboardList}/>
+    {isArchive?<ArchivePicker region={region}/>:<div className="tabs" aria-label="Режим задач">{modes.map(([id,label])=><button type="button" key={id} className={mode===id?"selected":""} aria-pressed={mode===id} onClick={()=>{setMode(id);setLevel("");setShown(12);if(id==="olymp"||id==="written")setOnlyWorkbook(false);}}>{label}</button>)}</div>}
     <div className="panel filters">
       <div><label htmlFor="topic">Тема</label><select id="topic" value={topic} onChange={event=>{setTopic(event.target.value);setShown(12);}}><option value="">Все темы</option>{lessons.map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</select></div>
-      <div>{mode==="olymp"?<><label htmlFor="region">Комплект</label><select id="region" onChange={event=>{setRegion(event.target.value);setShown(12);}} value={region}><option value="">Все комплекты</option>{Object.entries(archives).map(([id,archive])=><option key={id} value={id}>{archive.area||"Регион в комплекте не указан"} · {archive.year}</option>)}</select></>:<><label htmlFor="level">Уровень</label><select id="level" value={level} onChange={event=>{setLevel(event.target.value);setShown(12);}}><option value="">Все уровни</option>{Object.entries(levels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></>}</div>
+      <div>{isArchive?<><label htmlFor="format">Проверка</label><select id="format" value={format} onChange={event=>{setFormat(event.target.value);setShown(12);}}><option value="">Все задания</option><option value="auto">Автоматическая</option><option value="written">Преподавателем</option></select></>:mode==="olymp"?<><label htmlFor="region">Комплект</label><select id="region" onChange={event=>{setRegion(event.target.value);setShown(12);}} value={region}><option value="">Все комплекты</option>{Object.entries(archives).map(([id,archive])=><option key={id} value={id}>{archive.area||"Регион в комплекте не указан"} · {archive.year}</option>)}</select></>:<><label htmlFor="level">Уровень</label><select id="level" value={level} onChange={event=>{setLevel(event.target.value);setShown(12);}}><option value="">Все уровни</option>{Object.entries(levels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></>}</div>
     </div>
     {mode!=="olymp"&&mode!=="written"&&<label className="check-label workbook-filter"><input type="checkbox" checked={onlyWorkbook} onChange={event=>{setOnlyWorkbook(event.target.checked);setShown(12);}}/> Только авторская тетрадь 05</label>}
-    <div className="section-heading compact"><div><h2>{mode==="errors"?"Задачи для повторения":"Подборка задач"}</h2><p>{modeText[mode]}</p></div><span className="section-count">{bank.length} {taskUnit[plural.select(bank.length)]??"задач"}</span></div>
+    <div className="section-heading compact"><div><h2>{mode==="errors"?"Задачи для повторения":isArchive?"Отдельные задания":"Подборка задач"}</h2><p>{isArchive?"Тренировочные версии отдельных пунктов. Полный текст и рисунки есть в оригинале.":modeText[mode]}</p></div><span className="section-count">{bank.length} {taskUnit[plural.select(bank.length)]??"задач"}</span></div>
     {(mode==="test"||mode==="random")&&<button className="button primary variant-start" disabled={!bank.length} onClick={()=>setVariant(shuffle(bank).slice(0,5))}><Shuffle size={18}/>{mode==="test"?"Начать контрольную":"Собрать случайный вариант"}</button>}
     {!bank.length&&<div className="panel empty"><RotateCcw size={24}/><h3>{mode==="errors"?"Ошибок для повторения пока нет":"Задач с такими фильтрами нет"}</h3></div>}
-    {mode!=="test"&&mode!=="random"&&<div className="practice-grid">{bank.slice(0,shown).map(exercise=><button className="panel practice-card" type="button" onClick={()=>setSelected(exercise)} key={exercise.id}>
-      <span className={`level ${exercise.level}`}>{exercise.writtenOnly?"Письменная":exercise.source?`${archives[exercise.source.region].year} · № ${exercise.source.number}`:levels[exercise.level]}</span>
-      <strong>{exercise.title}</strong><span className="practice-meta">{lessonById.get(exercise.topic)?.title}<ChevronRight size={17}/></span>
+    {mode!=="test"&&mode!=="random"&&<div className="practice-grid">{bank.slice(0,shown).map(exercise=><button className="panel practice-card" type="button" onClick={()=>{setSelected(exercise);window.scrollTo(0,0);}} key={exercise.id}>
+      <span className={`level ${exercise.level}`}>{paperKey(exercise.id)?"Весь вариант":exercise.writtenOnly?"Письменная":exercise.source?`${archives[exercise.source.region].year} · № ${exercise.source.number}`:levels[exercise.level]}</span>
+      <strong>{exercise.title}</strong><span className="practice-meta">{exercise.source&&!paperKey(exercise.id)?archives[exercise.source.region].area+" · "+lessonById.get(exercise.topic)?.title:lessonById.get(exercise.topic)?.title}<ChevronRight size={17}/></span>
     </button>)}</div>}
     {mode!=="test"&&mode!=="random"&&bank.length>shown&&<button onClick={()=>setShown(shown+12)} className="button outline load-more">Показать ещё</button>}
     {mode==="olymp" && <p className="section-footer"><Link href="/sources">Источники и материалы курса</Link></p>}

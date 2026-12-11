@@ -145,7 +145,7 @@ export function SourcesPage() {
   return <div className="reading"><PageIntro title="Источники" description="По каким материалам подготовлены уроки, справочник и олимпиадные тренировки."/>
     <div className="panel lesson-body">
       <section><h2>Олимпиадные материалы</h2><p>Карточки архивных задач содержат учебный год и номер первоисточника. Некоторые задания адаптированы для тренировки. Программа 05 — отдельная авторская тетрадь ХимЛаб.</p><Link className="text-link" href="/practice?source=workbook">Упражнения из тетради 05</Link>
-      {Object.values(archives).map(item=><div className="source-row" key={item.tasks}><strong>{item.area||"Регион не указан в PDF"} · {item.year}</strong>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
+      {Object.entries(archives).map(([id,item])=><div className="source-row" key={item.tasks}><strong>{item.area} · {item.year} · {item.grade}</strong><Link href={`/olympiad?archive=${id}`}>Решать на сайте</Link>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
       <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p></section>
       <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
     </div></div>;

@@ -266,3 +266,27 @@ input[type="checkbox"]{width:17px;min-height:0;height:17px;accent-color:#6445d5}
 .pupil-task-status.mistakes{background:#fae8e9;color:#8f2334}
 .pupil-task-status.review{background:#fff0dd;color:#854006}
 .work-stack h4{margin:0}
+
+/* Municipal archive */
+.paper-picker{padding:clamp(13px,2vw,20px);margin-bottom:16px;display:grid;gap:14px}
+.paper-picker nav,.paper-document{display:grid;gap:12px;min-width:0}
+.paper-years{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:.86rem}
+.paper-years strong{width:157px}
+.paper-years .tabs{margin:0}
+.paper-years .tabs a{text-align:center;font-variant-numeric:tabular-nums;padding-inline:10px}
+.paper-years .tabs a.selected{background:var(--violet);color:white;border-color:var(--violet)}
+.paper-feature,.paper-document{background:#f4f2ff;padding:14px 16px;border-radius:12px}
+.paper-feature{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.paper-feature h2{font-size:1.13rem}
+.paper-feature .button{flex:none}
+.paper-feature p,.paper-document p{font-size:.87rem;color:#485773;margin-top:3px}
+.paper-links{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.86rem}
+.paper-document .actions{margin:0}
+.paper-document iframe{width:100%;height:72dvh;border:1px solid var(--line);border-radius:8px;background:white}
+@media(max-width:700px){
+  .paper-feature{display:grid;padding:12px}
+  .paper-feature .button,.paper-document .button{width:100%;justify-content:center}
+  .paper-years .tabs{display:grid;width:100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .paper-years .tabs a{padding:9px 0;font-size:clamp(.65rem,3vw,.82rem)}
+  .paper-document{padding:11px}
+}

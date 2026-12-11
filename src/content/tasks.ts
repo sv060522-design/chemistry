@@ -1,3 +1,4 @@
+import { municipalPapers, municipalPractice } from "./municipal-papers";
 import { archiveAdditions } from "./archive-additions";
 import { archivedWritten, elementPractice, workbookTasks } from "./expansion-tasks";
 import type { AnswerField, Exercise, Unit } from "./task-types";
@@ -152,5 +153,5 @@ const materialTasks:Exercise[] = [
     ["Масса Al₂O₃ равна 51 × 0,80 = 40,8 г.","В Al₂O₃ на алюминий приходятся 54 из 102 единиц массы. Получаем 40,8 × 54/102 = 21,6 г Al."],"Доля оксида в руде и доля алюминия в оксиде относятся к разным массам.","challenge"),
 ];
 
-export const exercises = [...core, ...isotopeExercises, ...massExercises, ...stoichExercises, ...solutionExercises, ...municipalExercises, ...workbookTasks, ...archivedWritten, ...elementPractice, ...materialTasks, ...archiveAdditions];
+export const exercises = [...core, ...isotopeExercises, ...massExercises, ...stoichExercises, ...solutionExercises, ...municipalExercises, ...workbookTasks, ...archivedWritten, ...elementPractice, ...materialTasks, ...archiveAdditions, ...municipalPapers, ...municipalPractice];
 export const exerciseById = new Map(exercises.map(exercise => [exercise.id, exercise]));

@@ -8,6 +8,7 @@ import { publicExercises as exercises } from "../lib/task-index";
 import { checkAnswer, customAnswerField, type AnswerInput } from "../lib/answers";
 import { assignmentSchema, customSchema, newProgress, progressSchema, type CustomProblem, type SharedAssignment, type TeacherList } from "../lib/progress";
 import { useProgress } from "./progress-context";
+import { PaperDocument, paperKey } from "./municipal-archive";
 import { FieldInput } from "./practice";
 import { PageIntro } from "./ui";
 import { schoolApi } from "../lib/school-client";
@@ -203,7 +204,8 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
           <label>Как проверять<select value={reviewMode} onChange={event=>{setReviewMode(event.target.value as "auto"|"written");setOption("");}}><option value="auto">Автоматически</option><option value="written">По фото или PDF</option></select></label>
           <label>Название варианта<input maxLength={100} value={title} onChange={event=>setTitle(event.target.value)} placeholder="Например, растворы · вариант 1"/></label>
           <div className="inline-form"><label>Из банка<select value={option} onChange={event=>setOption(event.target.value)}><option value="">Выбери задачу</option>{[
-            ["Длинные архивные задачи",available.filter(ex=>ex.writtenOnly)],
+            ["Полные варианты ВсОШ",available.filter(ex=>paperKey(ex.id))],
+            ["Длинные архивные задачи",available.filter(ex=>ex.writtenOnly&&!paperKey(ex.id))],
             ["Тетрадь ХимЛаб 05",available.filter(ex=>ex.workbook)],
             ["Остальной банк",available.filter(ex=>!ex.writtenOnly&&!ex.workbook)],
           ].map(([label,group])=>typeof label==="string"&&Array.isArray(group)&&group.length?<optgroup key={label} label={label}>{group.map(ex=><option value={ex.id} key={ex.id}>{ex.title}</option>)}</optgroup>:null)}</select></label>
@@ -261,7 +263,7 @@ export function AssignmentPage({code}:{code:string}) {
     {result&&<p className="notice good" role="status">Отправлено. Верных ответов: {result.correct} из {result.total}.</p>}
     {assignment?.reviewMode==="written"&&<div className="work-stack">
       <div className="notice">Оформи ход решения на бумаге. Авторский разбор откроется после проверки преподавателем.</div>
-      {assignment.problems.map((problem,index)=><section className="panel form-panel" key={problem.id}><h2>{index+1}. {problem.title}</h2><p className="multiline">{problem.prompt}</p></section>)}
+      {assignment.problems.map((problem,index)=><section className="panel form-panel" key={problem.id}><h2>{index+1}. {problem.title}</h2><p className="multiline">{problem.prompt}</p><PaperDocument exerciseId={problem.id}/></section>)}
       <WrittenSubmission code={code}/>
     </div>}
     {assignment?.reviewMode==="auto"&&<form className="variant" onSubmit={event=>{event.preventDefault();if(!result)void submit();}}>

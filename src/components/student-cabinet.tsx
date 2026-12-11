@@ -13,6 +13,13 @@ import { TeacherProgress } from "./teacher-progress";
 import { useProgress } from "./progress-context";
 import { PageIntro } from "./ui";
 
+function ReviewSteps({steps}:{steps:string[]}) {
+  return <ol>{steps.map((step,index)=>{
+    const official=/^https:\/\/(?:vos\.olimpiada\.ru\/upload\/files\/Arhive_tasks|reg\.storage\.yandexcloud\.net\/public\/olymp_tasks)\/[\w/-]+\.pdf$/.test(step);
+    return <li key={index}>{official?<a className="text-link" href={step} target="_blank" rel="noreferrer">Официальные ответы и критерии (PDF)</a>:step}</li>;
+  })}</ol>;
+}
+
 type PreparedFile=WorkUpload&{bytes:number};
 const imageTypes=["image/jpeg","image/png","image/webp"];
 function encodeBytes(bytes:Uint8Array) {
@@ -210,7 +217,7 @@ export function StudentCabinet() {
             {work.score!==null&&<strong>Баллы · {work.score} из {work.maxScore}</strong>}
             {work.feedback&&<div className="notice good multiline"><strong>Комментарий преподавателя</strong><p>{work.feedback}</p></div>}
             <Downloads files={work.files.filter(file=>file.side==="teacher")} role="student" secret={key}/>
-            {!!work.solutions?.length&&<details className="disclosure"><summary>Авторский разбор</summary>{work.solutions.map((item,index)=><div key={index}><h3>{item.title}</h3><ol>{item.steps.map((step,i)=><li key={i}>{step}</li>)}</ol></div>)}</details>}
+            {!!work.solutions?.length&&<details className="disclosure"><summary>Авторский разбор</summary>{work.solutions.map((item,index)=><div key={index}><h3>{item.title}</h3><ReviewSteps steps={item.steps}/></div>)}</details>}
           </div>:<button className="text-link danger" type="button" disabled={busy} onClick={()=>{if(window.confirm("Отозвать работу? Прикреплённые страницы будут удалены."))void perform(async()=>{
             await schoolApi("work",{action:"withdraw",key,id:work.id});
             const [student,next]=await refresh(key);setHome(student.result);setWorks(next.works);
@@ -414,7 +421,7 @@ export function TeacherWrittenWork({secret,refreshVersion}:{secret:string;refres
       <div className="section-heading"><div><h3>{work.title}</h3><p>{work.alias} · {formatDate(work.createdAt)}</p></div><span className={`level ${work.reviewedAt?"base":"challenge"}`}>{work.reviewedAt?"Проверено":"Новая работа"}</span></div>
       <Downloads files={work.files.filter(file=>file.side==="student")} role="teacher" secret={secret}/>
       <Downloads files={work.files.filter(file=>file.side==="teacher")} role="teacher" secret={secret}/>
-      {!!work.solutions?.length&&<details className="disclosure"><summary>Разбор для преподавателя</summary>{work.solutions.map(item=><div key={item.title}><h3>{item.title}</h3><ol>{item.steps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>)}</details>}
+      {!!work.solutions?.length&&<details className="disclosure"><summary>Разбор для преподавателя</summary>{work.solutions.map(item=><div key={item.title}><h3>{item.title}</h3><ReviewSteps steps={item.steps}/></div>)}</details>}
       <ReviewPanel work={work} secret={secret} onSaved={refresh}/>
     </article>)}</div>}
   </section>;
