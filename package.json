@@ -9,8 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "content:index": "tsx scripts/generate-task-index.ts",
-    "prebuild": "npm run content:index",
-    "predev": "npm run content:index"
+    "prebuild": "node scripts/prepare-reader.mjs && npm run content:index",
+    "predev": "node scripts/prepare-reader.mjs && npm run content:index"
   },
   "engines": {
     "node": ">=22"
@@ -19,6 +19,7 @@
     "@fontsource-variable/manrope": "5.3.0",
     "lucide-react": "^0.577.0",
     "next": "16.4.6",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.3.6"

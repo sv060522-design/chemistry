@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/manrope";
 import "./globals.css";
+import "./book.css";
 import { ProgressProvider } from "../src/components/progress-context";
 import { Shell } from "../src/components/shell";
 

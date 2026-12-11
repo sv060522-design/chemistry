@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ClipboardCheck, Download, FileUp, KeyRound, UserRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { bookRead, lessonReads } from "../content/book";
 import { lessons, lessonById } from "../content/lessons";
 import { newProgress } from "../lib/progress";
 import { schoolApi, schoolError } from "../lib/school-client";
@@ -342,9 +343,12 @@ export function TeacherStudents({secret,students,onChange,onRemoved,onAssign,pen
           <button type="button" className="button outline" onClick={()=>onAssign(active.id)}>Назначить лично</button>
         </div>
       </div>
-      <p>Прочитано уроков · {active.read.length} из {lessons.length}. Решено задач · {Object.values(active.attempts).filter(item=>item.right).length}. Попыток · {Object.values(active.attempts).reduce((total,attempt)=>total+attempt.count,0)}.</p>
+      <p>Прочитано уроков · {lessonReads(active.read).length} из {lessons.length}. Решено задач · {Object.values(active.attempts).filter(item=>item.right).length}. Попыток · {Object.values(active.attempts).reduce((total,attempt)=>total+attempt.count,0)}.</p>
       <details className="disclosure"><summary>Прочитанные уроки</summary>
-        {active.read.length?<ul>{active.read.map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
+        {lessonReads(active.read).length?<ul>{lessonReads(active.read).map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
+      </details>
+      <details className="disclosure"><summary>Неорга · прочитано разделов {bookRead(active.read).length}</summary>
+        {bookRead(active.read).length?<ul>{bookRead(active.read).map(c=><li key={c.id}><Link href={`/book?page=${c.start}`}>{c.title} · с. {c.start}</Link></li>)}</ul>:<p>Пока нет отметок по книге.</p>}
       </details>
       <TeacherProgress key={active.id} student={active} onAttemptHistory={id=>{
         setHistoryExercise(id);setOnlyErrors(false);historyHeading.current?.focus();

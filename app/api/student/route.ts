@@ -3,6 +3,7 @@ import { z } from "zod";
 import { acceptsOrigin, callPrivateDatabase, InvalidRequest, privateHeaders, readRequestJson } from "../../../src/lib/private-db";
 import { workKeySchema } from "../../../src/lib/written-work";
 import { progressSchema } from "../../../src/lib/progress";
+import { chapterIds } from "../../../src/content/book";
 import { lessonById } from "../../../src/content/lessons";
 import { exerciseById } from "../../../src/content/tasks";
 
@@ -52,10 +53,10 @@ export async function POST(request:Request) {
   }
   if(action==="student-import"){
     const {attempts,read}=parsed.data.progress;
-    payload={read:[...new Set(read.filter(id=>lessonById.has(id)))],
+    payload={read:[...new Set(read.filter(id=>lessonById.has(id)||chapterIds.has(id)))],
       attempts:Object.fromEntries(Object.entries(attempts).filter(([id])=>exerciseById.has(id)))};
   }
-  if(action==="lesson"&&!lessonById.has(parsed.data.lesson))return error("Урок недоступен.",404);
+  if(action==="lesson"&&!lessonById.has(parsed.data.lesson)&&!chapterIds.has(parsed.data.lesson))return error("Урок недоступен.",404);
   try{
     const result=await callPrivateDatabase("chem_student_request",{operation:action,actor,payload});
     if(result===null||result===false){

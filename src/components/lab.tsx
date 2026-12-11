@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Atom, ChevronRight, FlaskConical, Grid3X3, List, Search } from "lucide-react";
 import { useState } from "react";
+import { bookElements } from "../content/book";
 import { elementBySymbol, elementFacts, elements, families, type Element, type Family } from "../content/elements";
 import { balanceEquation, checkEquation, ionicFormula, molarMass, parseFormula } from "../lib/chemistry";
 import { PageIntro, pretty, toolCatalog } from "./ui";
@@ -59,6 +60,7 @@ function Periodic() {
     <section className="panel element-details" aria-live="polite"><div className={`element-large family-${current.family}`}><span>{current.number}</span><strong>{current.symbol}</strong></div><div>
       <h2>{current.name}</h2><p>{elementFacts[current.symbol] ?? `${families[current.family]}. Элемент ${current.period}-го периода.`}</p>
       <div className="element-facts"><span><strong>{current.number}</strong> протонов</span><span><strong>{current.period}</strong> период</span><span>{current.group?<><strong>{current.group}</strong> группа</>:families[current.family]}</span><span><strong>{current.mass}</strong> {current.mass.startsWith("[")?"массовое число изотопа":"отн. атомная масса"}</span></div>
+      {bookElements.has(current.symbol)&&<Link className="text-link book-reference" href={`/book?element=${current.symbol}`}>Читать в «Неорге» · с. {bookElements.get(current.symbol)!.page} <ChevronRight size={15}/></Link>}
       </div></section>
   </>;
 }

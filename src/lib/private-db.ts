@@ -1,4 +1,4 @@
-export async function callPrivateDatabase(operation: "chem_school_request" | "chem_work_request" | "chem_student_request", args: object) {
+export async function callPrivateDatabase(operation: "chem_book_request" | "chem_school_request" | "chem_work_request" | "chem_student_request", args: object) {
   const url = process.env.CHEM_DATABASE_URL;
   const key = process.env.CHEM_DATABASE_KEY;
   const gate = process.env.CHEM_DATABASE_GATE;

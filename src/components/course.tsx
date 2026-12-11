@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Atom, BookOpen, Check, CheckCircle2, ChevronRight, Clock3, FlaskConical, Lightbulb, Target, Trophy } from "lucide-react";
 import { useState } from "react";
 import { lessonById, lessons, modules, type Lesson } from "../content/lessons";
+import { chapterAt, bookLessons, lessonReads } from "../content/book";
 import { archives } from "../content/task-types";
 import { publicExercises as exercises } from "../lib/task-index";
 import { schoolApi, schoolError } from "../lib/school-client";
@@ -13,7 +14,8 @@ import { LessonCard, PageIntro, SourceNotice, moduleMeta, toolCatalog } from "./
 
 export function Overview() {
   const {current} = useProgress();
-  const {read,attempts} = current.progress;
+  const {attempts} = current.progress;
+  const read=lessonReads(current.progress.read);
   const next = lessons.find(lesson => !read.includes(lesson.id)) ?? lessons[0];
   const solved = Object.values(attempts).filter(result => result.right).length;
   return <>
@@ -63,6 +65,7 @@ export function CourseIndex() {
   const {current} = useProgress();
   return <>
     <PageIntro title="Курс химии" description="Начни с частиц и строения вещества, а затем переходи к формулам, реакциям и олимпиадным методам." icon={BookOpen}/>
+    <Link href="/book" className="panel book-callout"><span className="icon-tile violet"><BookOpen size={22}/></span><span><strong>Неорга · Старых и Мещеряков</strong><small>176 страниц · Оглавление и поиск по элементам</small></span><ChevronRight size={20}/></Link>
     <nav className="tabs module-tabs" aria-label="Модули курса">{modules.map(module => <a href={`#${module.id}`} key={module.id}>{module.title}</a>)}</nav>
     {modules.map(module => <section className="section" id={module.id} key={module.id}>
       <div className="section-heading"><div><h2>{module.title}</h2><p>{module.subtitle}</p></div></div>
@@ -129,7 +132,7 @@ export function LessonPage({id}:{id:string}) {
       <div className="table-scroll"><table><thead><tr>{lesson.table[0].map(item=><th key={item}>{item}</th>)}</tr></thead><tbody>{lesson.table.slice(1).map(row=><tr key={row[0]}>{row.map((item,index)=><td key={index}>{item}</td>)}</tr>)}</tbody></table></div>
       <section className="example"><h2>Разбор примера</h2><p><strong>{lesson.example.question}</strong></p><ol>{lesson.example.steps.map(step=><li key={step}>{step}</li>)}</ol></section>
       <div className="mistake"><Lightbulb size={20}/><div><strong>Частая ошибка</strong><p>{lesson.mistake}</p></div></div>
-      {lesson.source && <SourceNotice>{lesson.source} <Link href="/sources">О материалах курса</Link>.</SourceNotice>}
+      {lesson.source && <SourceNotice>{lesson.source} {bookLessons[id]?.map(page=><Link className="book-reference" key={page} href={`/book?page=${page}`}>Читать «{chapterAt(page).title}»</Link>)} <Link href="/sources">О материалах курса</Link>.</SourceNotice>}
     </div>
     {error&&<p role="status" className="notice error">{error}</p>}
     <div className="actions lesson-actions">
@@ -146,7 +149,7 @@ export function SourcesPage() {
     <div className="panel lesson-body">
       <section><h2>Олимпиадные материалы</h2><p>Карточки архивных задач содержат учебный год и номер первоисточника. Некоторые задания адаптированы для тренировки. Программа 05 — отдельная авторская тетрадь ХимЛаб.</p><Link className="text-link" href="/practice?source=workbook">Упражнения из тетради 05</Link>
       {Object.entries(archives).map(([id,item])=><div className="source-row" key={item.tasks}><strong>{item.area} · {item.year} · {item.grade}</strong><Link href={`/olympiad?archive=${id}`}>Решать на сайте</Link>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
-      <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p></section>
+      <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p><Link className="text-link" href="/book">Читать «Неоргу»</Link></section>
       <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
     </div></div>;
 }

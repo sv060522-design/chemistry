@@ -12,6 +12,7 @@ export const toolCatalog = [
 export const mainNav = [
   {href:"/",label:"Обзор",icon:LayoutDashboard},
   {href:"/course",label:"Курс",icon:BookOpen},
+  {href:"/book",label:"Книга · Неорга",icon:LibraryBig},
   {href:"/practice",label:"Задачи",icon:ClipboardList},
   {href:"/olympiad",label:"Олимпиада",icon:Trophy},
   {href:"/lab",label:"Лаборатория",icon:FlaskConical},

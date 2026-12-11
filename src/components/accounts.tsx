@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Award, BookOpen, CheckCircle2, Download, GraduationCap, KeyRound, ShieldCheck, Upload, UserRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { bookRead, lessonReads } from "../content/book";
 import { lessons } from "../content/lessons";
 import { publicExercises as exercises } from "../lib/task-index";
 import { checkAnswer, customAnswerField, type AnswerInput } from "../lib/answers";
@@ -39,7 +40,9 @@ export function ProfilePage() {
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   const [keyVisible,setKeyVisible]=useState(false);
-  const {read,attempts,grades}=current.progress;
+  const {attempts,grades}=current.progress;
+  const read=lessonReads(current.progress.read);
+  const readChapters=bookRead(current.progress.read);
   const solved=Object.values(attempts).filter(attempt=>attempt.right).length;
   const errors=Object.values(attempts).filter(attempt=>!attempt.right).length;
   const atLimit=state.profiles.length>=12;
@@ -97,6 +100,7 @@ export function ProfilePage() {
       </ul><Link href="/practice?mode=errors" className="text-link">Повторить ошибки{errors ? ` (${errors})`:""}</Link></section>
       <section className="panel form-panel"><h2>Контрольные работы</h2>{grades.length?<div className="table-scroll"><table><thead><tr><th>Дата</th><th>Балл</th><th>Результат</th></tr></thead><tbody>{grades.map((grade,index)=><tr key={`${grade.date}-${index}`}><td>{new Date(grade.date).toLocaleDateString("ru-RU")}</td><td>{grade.correct} / {grade.total}</td><td>{Math.round(100*grade.correct/grade.total)}%</td></tr>)}</tbody></table></div>:<p>Результат появится после первой контрольной.</p>}
         <Link href="/practice?mode=test" className="text-link">Перейти к контрольной</Link>
+        {!!readChapters.length&&<details className="disclosure"><summary>Книга · прочитано разделов {readChapters.length}</summary><ul>{readChapters.map(c=><li key={c.id}><Link href={`/book?page=${c.start}`}>{c.title}</Link></li>)}</ul></details>}
         {!!read.length&&<details className="disclosure"><summary>Изученные темы</summary><ul>{lessons.filter(lesson=>read.includes(lesson.id)).map(lesson=><li key={lesson.id}><Link href={`/course/${lesson.id}`}>{lesson.title}</Link></li>)}</ul></details>}
       </section>
     </div>
