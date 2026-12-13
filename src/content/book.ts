@@ -3,6 +3,7 @@ import publishedIndex from "./book-2021-index.json";
 import { elementBySymbol } from "./elements";
 
 export const bookCitation="Н. В. Мещеряков, С. А. Старых. Справочник олимпиадника. Химия элементов. М.: Луч, 2021";
+export const legacyCitation="Н. В. Мещеряков, С. А. Старых. «Неорга». Ранняя редакция, 2017";
 export const bookSource="https://od.globaluni.ru/attachment/4558709/download#page=4";
 export type Position={page:number;all:boolean;symbol?:string;y?:number};
 export type Edition="2017"|"2021";
@@ -37,8 +38,11 @@ function makeBook(edition:Edition,index:typeof originalIndex){
     if(entry)return {page:entry.page,symbol,all,y:entry.y};
     if(Number.isInteger(page)&&page>=1&&page<=pageCount)return {page,all};
     if(!params.has("page")&&!params.has("element")&&!params.has("all")&&previous&&
-       Number.isInteger(previous.page)&&previous.page>=1&&previous.page<=pageCount)
-      return {page:previous.page,all:previous.all===true,y:Number.isFinite(previous.y)?Math.min(1,Math.max(0,Number(previous.y))):0};
+       Number.isInteger(previous.page)&&previous.page>=1&&previous.page<=pageCount){
+      const selected=previous.symbol?bookElements.get(previous.symbol):undefined;
+      return {page:previous.page,all:previous.all===true,y:Number.isFinite(previous.y)?Math.min(1,Math.max(0,Number(previous.y))):0,
+        ...(selected?.page===previous.page?{symbol:selected.symbol}:{})};
+    }
     return {page:1,all};
   }
   function positionUrl(pos:Position){

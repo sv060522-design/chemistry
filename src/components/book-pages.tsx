@@ -90,6 +90,8 @@ export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
   const first=target.all?1:chapter.start;
   const last=target.all?pageCount:chapter.end;
   const latest=useRef(target);
+  const horizontal=useRef(0);
+  const restored=useRef<{top:number;left:number;width:number;height:number}|undefined>(undefined);
   const stack=useRef<HTMLDivElement>(null);
   // All sheets have the same physical format. Keep placeholders for stable scroll geometry,
   // but retain pixel buffers only in a small window around the page being read.
@@ -98,30 +100,50 @@ export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
     const sheet=stack.current?.children[position.page-first] as HTMLElement|undefined;
     if(!node||!sheet)return;
     node.scrollTop=sheet.offsetTop+Math.max(0,(position.y??0)*sheet.firstElementChild!.clientHeight-10);
-    node.scrollLeft=0;
+    node.scrollLeft=horizontal.current*node.scrollWidth;
+    // A clipped scroll at the end of a chapter must not replace the selected
+    // page/element. Reuse its exact anchor when returning from fullscreen.
+    restored.current={top:node.scrollTop,left:node.scrollLeft,width:node.scrollWidth,height:node.clientHeight};
   }
   useLayoutEffect(()=>{
     latest.current=target;
+    horizontal.current=0;
     scrollToPosition(target);
   },[target,first]);
   useLayoutEffect(()=>{
     scrollToPosition(latest.current);
     const observer=new ResizeObserver(()=>scrollToPosition(latest.current));
     observer.observe(stack.current!);
+    observer.observe(container.current!);
     return ()=>observer.disconnect();
   },[first,last,zoom]);
   function track(){
     const node=container.current, inner=stack.current;
     if(!node||!inner)return;
-    const size=(inner.firstElementChild as HTMLElement).offsetHeight;
+    const lastView=restored.current;
+    if(lastView){
+      if(node.scrollWidth!==lastView.width||node.clientHeight!==lastView.height){
+        scrollToPosition(latest.current);
+        return;
+      }
+      if(node.scrollTop===lastView.top&&node.scrollLeft===lastView.left)return;
+      if(node.scrollTop===lastView.top){
+        horizontal.current=node.scrollLeft/node.scrollWidth;
+        lastView.left=node.scrollLeft;
+        return;
+      }
+    }
+    const size=inner.firstElementChild!.getBoundingClientRect().height;
     if(!size)return;
     const bottom=node.scrollHeight-node.clientHeight-node.scrollTop<2;
-    const index=bottom?last-first:Math.min(last-first,Math.floor((node.scrollTop+Math.min(node.clientHeight/3,size/3))/size));
+    const index=bottom?last-first:Math.max(0,Math.min(last-first,Math.floor((node.scrollTop+10)/size)));
     const sheet=inner.children[index] as HTMLElement;
     if(!sheet)return;
     const page=first+index;
-    const y=Math.max(0,(node.scrollTop-sheet.offsetTop+10)/sheet.firstElementChild!.clientHeight);
-    latest.current={page,y,all:target.all};
+    const y=Math.min(1,Math.max(0,(node.scrollTop-sheet.offsetTop+10)/sheet.firstElementChild!.clientHeight));
+    latest.current={page,y,all:target.all,...(page===target.page&&target.symbol?{symbol:target.symbol}:{})};
+    horizontal.current=node.scrollLeft/node.scrollWidth;
+    restored.current={top:node.scrollTop,left:node.scrollLeft,width:node.scrollWidth,height:node.clientHeight};
     remember(latest.current);
   }
   return <div ref={container} className="book-viewport" tabIndex={0} role="region" aria-label="Страницы книги" onScroll={track}>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { legacyBook, studentBook, bookRead, lessonReads, bookLessons, bookCitation, bookSource } from "../src/content/book";
+import { legacyBook, studentBook, bookRead, lessonReads, bookLessons, bookCitation, legacyCitation, bookSource } from "../src/content/book";
 import { lessonById } from "../src/content/lessons";
 import { elements } from "../src/content/elements";
 import { POST as open } from "../app/api/book/route";
@@ -94,8 +94,21 @@ test("the full 2021 edition has accurate chapters, anchors, attribution and isol
   assert.deepEqual(bookRead(mixed).map(c=>c.href),["/book?page=4","/book?page=4&edition=2017"]);
 });
 
+test("fragment anchors and edition credit remain specific to the right document",()=>{
+  assert.match(legacyCitation,/Н\. В\. Мещеряков, С\. А\. Старых.*Ранняя редакция, 2017/);
+  assert.doesNotMatch(legacyCitation,/Луч|ISBN|2021/);
+  for(const book of [legacyBook,studentBook]){
+    const pos=book.getPosition(new URLSearchParams("element=Cs&all=1"));
+    assert.deepEqual(book.getPosition(new URLSearchParams(),pos),pos);
+    assert.equal(book.getPosition(new URLSearchParams(),{...pos,page:pos.page+1}).symbol,undefined);
+    assert.equal(book.getPosition(new URLSearchParams(),{...pos,y:2}).y,1);
+    assert.equal(book.getPosition(new URLSearchParams("page=2"),pos).page,2);
+  }
+  assert.notEqual(studentBook.bookElements.get("Cs")!.page,legacyBook.bookElements.get("Cs")!.page);
+});
+
 test("users cannot choose a database operation or assert a role",async()=>{
-  for(const entry of [{key:"f".repeat(48),edition:"other"},{key:"f".repeat(48),edition:"2021",role:"student"},{edition:"2021"}]){
+  for(const entry of [{key:"f".repeat(48),edition:"other"},{key:"f".repeat(48),edition:"2021",role:"student"},{edition:"2021"},{edition:"2017"},{key:"f".repeat(48),edition:"2017",role:"student"}]){
     const response=await open(new Request("http://localhost/api/book",{method:"POST",body:JSON.stringify(entry)}));
     assert.equal(response.status,403);
     assert.equal(response.headers.get("cache-control"),"private, no-store");
