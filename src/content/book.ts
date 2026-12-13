@@ -3,7 +3,7 @@ import publishedIndex from "./book-2021-index.json";
 import { elementBySymbol } from "./elements";
 
 export const bookCitation="Н. В. Мещеряков, С. А. Старых. Справочник олимпиадника. Химия элементов. М.: Луч, 2021";
-export const bookSource="https://od.globaluni.ru/attachment/6865/download#page=4";
+export const bookSource="https://od.globaluni.ru/attachment/4558709/download#page=4";
 export type Position={page:number;all:boolean;symbol?:string;y?:number};
 export type Edition="2017"|"2021";
 export function bookText(text:string) {

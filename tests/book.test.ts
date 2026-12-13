@@ -88,7 +88,7 @@ test("the full 2021 edition has accurate chapters, anchors, attribution and isol
   assert.equal(bookElements.get("N")!.page,49);
   assert.equal(getPosition(new URLSearchParams("page=189")).page,1);
   assert.match(bookCitation,/Мещеряков.*Старых.*Луч, 2021/);
-  assert.equal(bookSource,"https://od.globaluni.ru/attachment/6865/download#page=4");
+  assert.equal(bookSource,"https://od.globaluni.ru/attachment/4558709/download#page=4");
   const mixed=["neorga-4","neorga-2021-4","start"];
   assert.deepEqual(lessonReads(mixed),["start"]);
   assert.deepEqual(bookRead(mixed).map(c=>c.href),["/book?page=4","/book?page=4&edition=2017"]);
