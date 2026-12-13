@@ -348,7 +348,7 @@ export function TeacherStudents({secret,students,onChange,onRemoved,onAssign,pen
         {lessonReads(active.read).length?<ul>{lessonReads(active.read).map(id=><li key={id}><Link href={`/course/${id}`}>{lessonById.get(id)?.title??id}</Link></li>)}</ul>:<p>Пока нет отметок.</p>}
       </details>
       <details className="disclosure"><summary>Неорга · прочитано разделов {bookRead(active.read).length}</summary>
-        {bookRead(active.read).length?<ul>{bookRead(active.read).map(c=><li key={c.id}><Link href={`/book?page=${c.start}`}>{c.title} · с. {c.start}</Link></li>)}</ul>:<p>Пока нет отметок по книге.</p>}
+        {bookRead(active.read).length?<ul>{bookRead(active.read).map(c=><li key={c.id}><Link href={c.href}>{c.title} · {c.edition} · с. {c.start}</Link></li>)}</ul>:<p>Пока нет отметок по книге.</p>}
       </details>
       <TeacherProgress key={active.id} student={active} onAttemptHistory={id=>{
         setHistoryExercise(id);setOnlyErrors(false);historyHeading.current?.focus();

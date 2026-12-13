@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUpDown, FileUp, List, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
-  bookElements, bookRead, bookText, chapterAt, chapters, elementEntries, findElements,
-  getPosition, pageCount, positionUrl, type Position,
+  bookText, bookCitation, bookSource, legacyBook, studentBook, type Book, type Position,
 } from "../content/book";
 import { deviceBook, verifyBook } from "../lib/local-book";
 import { schoolApi, schoolError } from "../lib/school-client";
@@ -22,7 +21,8 @@ function previousPosition(storage:string){
 export function BookPage(){
   const {ready,current,role,teacherKey}=useProgress();
   const params=useSearchParams();
-  const access=role==="teacher"?teacherKey:current.studentKey;
+  const book=params.get("edition")==="2017"?legacyBook:studentBook;
+  const access=role==="teacher"?(book.legacy?teacherKey:undefined):current.studentKey;
   const [identity,setIdentity]=useState<{access:string;scope:string}>();
   useEffect(()=>{
     if(!access)return;
@@ -33,12 +33,13 @@ export function BookPage(){
     return ()=>{active=false;};
   },[access]);
   if(!ready||(access&&identity?.access!==access))return <p>Открываем книгу…</p>;
-  const scope=`chemistry.reader.v1.${role}.${current.id}.${access?identity?.scope:"guest"}`;
+  const scope=`chemistry.reader.${book.legacy?"v1":"v2021"}.${role}.${current.id}.${access?identity?.scope:"guest"}`;
   // A role or profile switch discards the previous document and search index.
-  return <Reader key={scope} access={access} initialQuery={params.toString()} storage={scope}/>;
+  return <Reader key={scope} book={book} access={access} initialQuery={params.toString()} storage={scope}/>;
 }
 
-function Reader({access,initialQuery,storage}:{access?:string;initialQuery:string;storage:string}){
+function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:string;storage:string;book:Book}){
+  const {bookElements,chapterAt,chapters,elementEntries,findElements,getPosition,pageCount,positionUrl}=book;
   const {current,role,change}=useProgress();
   const [target,setTarget]=useState(()=>getPosition(new URLSearchParams(initialQuery),previousPosition(storage)??undefined));
   const [page,setPage]=useState(target.page);
@@ -65,7 +66,7 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
   const selected=target.symbol&&page===target.page?bookElements.get(target.symbol):undefined;
   const index=chapters.indexOf(chapter);
   const done=read.includes(chapter.id);
-  const count=bookRead(read).length;
+  const count=chapters.filter(c=>read.includes(c.id)).length;
   const q=bookText(query);
   const [input,setInput]=useState(String(page));
   const toc=useRef<HTMLElement>(null);
@@ -73,7 +74,8 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
-      const cached=await deviceBook(storage).catch(()=>undefined);
+      // Do not persist the server-delivered edition on the device.
+      const cached=book.legacy?await deviceBook(storage).catch(()=>undefined):undefined;
       if(controller.signal.aborted)return;
       let bytes:ArrayBuffer;
       if(cached){
@@ -81,20 +83,27 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
         setSaved(true);
       }else if(access){
         const res=await fetch("/api/book",{method:"POST",headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({key:access}),cache:"no-store",signal:controller.signal});
-        if(res.status===403)return;
-        if(!res.ok)throw new Error("Не удалось получить книгу из кабинета. Можно открыть свой PDF.");
-        bytes=await verifyBook(await res.arrayBuffer());
+          body:JSON.stringify({key:access,edition:book.edition}),cache:"no-store",signal:controller.signal});
+        if(res.status===403){
+          if(!book.legacy)throw new Error("Проверь, что используешь действующий ключ ученика.");
+          return;
+        }
+        if(!res.ok)throw new Error("Не удалось получить книгу из кабинета. Проверь соединение и попробуй ещё раз.");
+        bytes=await verifyBook(await res.arrayBuffer(),book.digest);
       }else return;
       if(controller.signal.aborted)return;
       const doc=await openPdf(bytes);
       if(controller.signal.aborted){void doc.loadingTask.destroy();return;}
+      if(doc.numPages!==pageCount){
+        void doc.loadingTask.destroy();
+        throw new Error("Не совпало число страниц. Обнови книгу.");
+      }
       setPdf(doc);
     }
     void load().catch(e=>{if(!controller.signal.aborted)setMessage(schoolError(e));})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
-  },[access,storage]);
+  },[access,storage,book,pageCount]);
   useEffect(()=>()=>{if(pdf)void pdf.loadingTask.destroy();},[pdf]);
   useEffect(()=>{setInput(String(page));},[page]);
   useEffect(()=>{
@@ -171,7 +180,13 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
   return <div className="book-reader">
     <header className="book-heading">
       <span className="icon-tile violet"><BookOpen size={24}/></span>
-      <div><h1>Неорга</h1><p>Старых и Мещеряков · {pageCount} страниц</p></div>
+      <div className="book-edition">
+        <h1>{book.legacy?"Неорга · 2017":"Химия элементов"}</h1>
+        {book.legacy?<p>Старых и Мещеряков · 176 страниц</p>:<>
+          <p>{bookCitation}. 188 с.</p>
+          <a className="text-link" href={bookSource} target="_blank" rel="noreferrer">Источник: программа Open Doors, с. 4</a>
+        </>}
+      </div>
       <div className="book-mode">
         <button aria-pressed={!target.all} onClick={()=>go({page,all:false})}>По разделам</button>
         <button aria-pressed={target.all} onClick={()=>go({page,all:true})}>Вся книга</button>
@@ -230,9 +245,17 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
               <option value="0">По ширине</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option>
             </select>
           </div>
-          <PageStack pdf={pdf} target={target} current={page} zoom={zoom} remember={remember}/>
+          <PageStack book={book} pdf={pdf} target={target} current={page} zoom={zoom} remember={remember}/>
         </div>:loading?<p className="book-access" role="status">Открываем страницы…</p>:
-          <div className="book-access">
+          !book.legacy?<div className="book-access">
+            <BookOpen size={32}/>
+            <h3>{access?"Не удалось открыть издание":"Книга для зарегистрированных учеников"}</h3>
+            <p role="status">{message || "Войди с ученическим ключом, затем выбери в меню «Книга · Неорга». Загружать PDF с устройства не нужно."}</p>
+            <div className="actions">
+              {access&&<button className="button primary" onClick={()=>location.reload()}>Попробовать ещё раз</button>}
+              <Link className={access?"text-link":"button primary"} href="/work">Войти в кабинет ученика</Link>
+            </div>
+          </div>:<div className="book-access">
             {message&&<p className="notice" role="status">{message}</p>}
             <BookOpen size={32}/><h3>Открыть книгу на сайте</h3>
             <p>Выбери PDF «Неорга Старых-Мещеряков» на 176 страниц. Книга откроется здесь, файл останется на твоём устройстве.</p>
@@ -245,6 +268,11 @@ function Reader({access,initialQuery,storage}:{access?:string;initialQuery:strin
           <button className="text-link" disabled={index===0} onClick={()=>byPage(chapters[index-1].start)}><ChevronLeft size={17}/>Назад по разделам</button>
           <button className="text-link" disabled={index===chapters.length-1} onClick={()=>byPage(chapters[index+1].start)}>Следующий раздел<ChevronRight size={17}/></button>
         </footer>
+        <div className="book-saved">
+          <Link className="text-link" href={book.legacy?"/book":"/book?edition=2017"}>
+            {book.legacy?"Вернуться к изданию 2021 года":"Предыдущее издание · 2017 · 176 с."}
+          </Link>
+        </div>
         {saved&&<div className="book-saved">Книга сохранена в этом браузере. <button className="text-link" onClick={forget}>Удалить местную копию</button></div>}
         {deviceNotice&&<p className="notice" role="status">{deviceNotice}</p>}
       </article>

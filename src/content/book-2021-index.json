@@ -1,0 +1,706 @@
+{
+  "digest": "ebda361474199505ca76b84192a1f0e9e3476ed46a16b132a4931bf719a627bd",
+  "pages": 188,
+  "sections": [
+    {
+      "title": "Титульный лист и выходные данные",
+      "start": 1,
+      "end": 2,
+      "elements": []
+    },
+    {
+      "title": "Оглавление",
+      "start": 3,
+      "end": 3,
+      "elements": []
+    },
+    {
+      "title": "Предисловие",
+      "start": 4,
+      "end": 5,
+      "elements": []
+    },
+    {
+      "title": "Водород",
+      "start": 6,
+      "end": 9,
+      "elements": [
+        {
+          "symbol": "H",
+          "page": 6,
+          "y": 0.1359
+        }
+      ]
+    },
+    {
+      "title": "1 группа · щелочные металлы",
+      "start": 10,
+      "end": 15,
+      "elements": [
+        {
+          "symbol": "Li",
+          "page": 10,
+          "y": 0.2224
+        },
+        {
+          "symbol": "Na",
+          "page": 10,
+          "y": 0.377
+        },
+        {
+          "symbol": "K",
+          "page": 10,
+          "y": 0.493
+        },
+        {
+          "symbol": "Rb",
+          "page": 10,
+          "y": 0.6283
+        },
+        {
+          "symbol": "Cs",
+          "page": 10,
+          "y": 0.7249
+        }
+      ]
+    },
+    {
+      "title": "2 группа · Be, Mg и щелочноземельные металлы",
+      "start": 16,
+      "end": 21,
+      "elements": [
+        {
+          "symbol": "Be",
+          "page": 16,
+          "y": 0.2223
+        },
+        {
+          "symbol": "Mg",
+          "page": 16,
+          "y": 0.4139
+        },
+        {
+          "symbol": "Ca",
+          "page": 16,
+          "y": 0.6631
+        },
+        {
+          "symbol": "Sr",
+          "page": 17,
+          "y": 0.0858
+        },
+        {
+          "symbol": "Ba",
+          "page": 17,
+          "y": 0.2597
+        }
+      ]
+    },
+    {
+      "title": "Бор",
+      "start": 22,
+      "end": 27,
+      "elements": [
+        {
+          "symbol": "B",
+          "page": 22,
+          "y": 0.0965
+        }
+      ]
+    },
+    {
+      "title": "Al, Ga, In, Tl",
+      "start": 28,
+      "end": 35,
+      "elements": [
+        {
+          "symbol": "Al",
+          "page": 28,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Ga",
+          "page": 28,
+          "y": 0.725
+        },
+        {
+          "symbol": "In",
+          "page": 29,
+          "y": 0.1438
+        },
+        {
+          "symbol": "Tl",
+          "page": 29,
+          "y": 0.3563
+        }
+      ]
+    },
+    {
+      "title": "Углерод",
+      "start": 36,
+      "end": 41,
+      "elements": [
+        {
+          "symbol": "C",
+          "page": 36,
+          "y": 0.1359
+        }
+      ]
+    },
+    {
+      "title": "Si, Ge, Sn, Pb",
+      "start": 42,
+      "end": 48,
+      "elements": [
+        {
+          "symbol": "Si",
+          "page": 42,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Ge",
+          "page": 42,
+          "y": 0.5898
+        },
+        {
+          "symbol": "Sn",
+          "page": 43,
+          "y": 0.1824
+        },
+        {
+          "symbol": "Pb",
+          "page": 43,
+          "y": 0.4143
+        }
+      ]
+    },
+    {
+      "title": "Азот",
+      "start": 49,
+      "end": 57,
+      "elements": [
+        {
+          "symbol": "N",
+          "page": 49,
+          "y": 0.1359
+        }
+      ]
+    },
+    {
+      "title": "Фосфор",
+      "start": 58,
+      "end": 63,
+      "elements": [
+        {
+          "symbol": "P",
+          "page": 58,
+          "y": 0.1352
+        }
+      ]
+    },
+    {
+      "title": "As, Sb, Bi",
+      "start": 64,
+      "end": 71,
+      "elements": [
+        {
+          "symbol": "As",
+          "page": 64,
+          "y": 0.2222
+        },
+        {
+          "symbol": "Sb",
+          "page": 65,
+          "y": 0.1422
+        },
+        {
+          "symbol": "Bi",
+          "page": 66,
+          "y": 0.4072
+        }
+      ]
+    },
+    {
+      "title": "Кислород",
+      "start": 72,
+      "end": 74,
+      "elements": [
+        {
+          "symbol": "O",
+          "page": 72,
+          "y": 0.1359
+        }
+      ]
+    },
+    {
+      "title": "S, Se, Te",
+      "start": 75,
+      "end": 84,
+      "elements": [
+        {
+          "symbol": "S",
+          "page": 75,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Se",
+          "page": 75,
+          "y": 0.609
+        },
+        {
+          "symbol": "Te",
+          "page": 76,
+          "y": 0.279
+        }
+      ]
+    },
+    {
+      "title": "17 группа · галогены",
+      "start": 85,
+      "end": 93,
+      "elements": [
+        {
+          "symbol": "F",
+          "page": 85,
+          "y": 0.2326
+        },
+        {
+          "symbol": "Cl",
+          "page": 86,
+          "y": 0.3348
+        },
+        {
+          "symbol": "Br",
+          "page": 87,
+          "y": 0.6222
+        },
+        {
+          "symbol": "I",
+          "page": 88,
+          "y": 0.124
+        }
+      ]
+    },
+    {
+      "title": "18 группа · инертные газы",
+      "start": 94,
+      "end": 97,
+      "elements": [
+        {
+          "symbol": "He",
+          "page": 94,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Ne",
+          "page": 94,
+          "y": 0.609
+        },
+        {
+          "symbol": "Ar",
+          "page": 94,
+          "y": 0.7057
+        },
+        {
+          "symbol": "Kr",
+          "page": 95,
+          "y": 0.2017
+        },
+        {
+          "symbol": "Xe",
+          "page": 95,
+          "y": 0.4529
+        },
+        {
+          "symbol": "Rn",
+          "page": 95,
+          "y": 0.5109
+        }
+      ]
+    },
+    {
+      "title": "3 группа · Sc, Y, La, Ac",
+      "start": 98,
+      "end": 101,
+      "elements": [
+        {
+          "symbol": "Sc",
+          "page": 98,
+          "y": 0.221
+        },
+        {
+          "symbol": "Y",
+          "page": 98,
+          "y": 0.5729
+        },
+        {
+          "symbol": "La",
+          "page": 98,
+          "y": 0.7952
+        },
+        {
+          "symbol": "Ac",
+          "page": 99,
+          "y": 0.363
+        }
+      ]
+    },
+    {
+      "title": "Лантаноиды",
+      "start": 102,
+      "end": 112,
+      "elements": [
+        {
+          "symbol": "Ce",
+          "page": 102,
+          "y": 0.2223
+        },
+        {
+          "symbol": "Pr",
+          "page": 103,
+          "y": 0.2581
+        },
+        {
+          "symbol": "Nd",
+          "page": 103,
+          "y": 0.2581
+        },
+        {
+          "symbol": "Pm",
+          "page": 103,
+          "y": 0.6031
+        },
+        {
+          "symbol": "Sm",
+          "page": 104,
+          "y": 0.8715
+        },
+        {
+          "symbol": "Eu",
+          "page": 105,
+          "y": 0.6269
+        },
+        {
+          "symbol": "Gd",
+          "page": 106,
+          "y": 0.1438
+        },
+        {
+          "symbol": "Tb",
+          "page": 106,
+          "y": 0.4337
+        },
+        {
+          "symbol": "Dy",
+          "page": 107,
+          "y": 0.5109
+        },
+        {
+          "symbol": "Ho",
+          "page": 107,
+          "y": 0.6849
+        },
+        {
+          "symbol": "Er",
+          "page": 108,
+          "y": 0.1244
+        },
+        {
+          "symbol": "Tm",
+          "page": 108,
+          "y": 0.279
+        },
+        {
+          "symbol": "Yb",
+          "page": 109,
+          "y": 0.0858
+        },
+        {
+          "symbol": "Lu",
+          "page": 109,
+          "y": 0.6269
+        }
+      ]
+    },
+    {
+      "title": "Актиноиды",
+      "start": 113,
+      "end": 122,
+      "elements": [
+        {
+          "symbol": "Th",
+          "page": 113,
+          "y": 0.2221
+        },
+        {
+          "symbol": "Pa",
+          "page": 113,
+          "y": 0.8212
+        },
+        {
+          "symbol": "U",
+          "page": 114,
+          "y": 0.3156
+        },
+        {
+          "symbol": "Np",
+          "page": 115,
+          "y": 0.4723
+        },
+        {
+          "symbol": "Pu",
+          "page": 115,
+          "y": 0.8008
+        },
+        {
+          "symbol": "Am",
+          "page": 116,
+          "y": 0.3757
+        },
+        {
+          "symbol": "Cm",
+          "page": 116,
+          "y": 0.5883
+        },
+        {
+          "symbol": "Bk",
+          "page": 116,
+          "y": 0.7622
+        },
+        {
+          "symbol": "Cf",
+          "page": 117,
+          "y": 0.0858
+        },
+        {
+          "symbol": "Es",
+          "page": 117,
+          "y": 0.3177
+        },
+        {
+          "symbol": "Fm",
+          "page": 117,
+          "y": 0.3177
+        },
+        {
+          "symbol": "Md",
+          "page": 118,
+          "y": 0.0855
+        },
+        {
+          "symbol": "No",
+          "page": 118,
+          "y": 0.3314
+        },
+        {
+          "symbol": "Lr",
+          "page": 118,
+          "y": 0.6821
+        }
+      ]
+    },
+    {
+      "title": "4 группа · Ti, Zr, Hf",
+      "start": 123,
+      "end": 128,
+      "elements": [
+        {
+          "symbol": "Ti",
+          "page": 123,
+          "y": 0.222
+        },
+        {
+          "symbol": "Zr",
+          "page": 123,
+          "y": 0.8405
+        },
+        {
+          "symbol": "Hf",
+          "page": 124,
+          "y": 0.337
+        }
+      ]
+    },
+    {
+      "title": "5 группа · V, Nb, Ta",
+      "start": 129,
+      "end": 136,
+      "elements": [
+        {
+          "symbol": "V",
+          "page": 129,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Nb",
+          "page": 129,
+          "y": 0.667
+        },
+        {
+          "symbol": "Ta",
+          "page": 130,
+          "y": 0.337
+        }
+      ]
+    },
+    {
+      "title": "6 группа · Cr, Mo, W",
+      "start": 137,
+      "end": 145,
+      "elements": [
+        {
+          "symbol": "Cr",
+          "page": 137,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Mo",
+          "page": 138,
+          "y": 0.0855
+        },
+        {
+          "symbol": "W",
+          "page": 138,
+          "y": 0.3882
+        }
+      ]
+    },
+    {
+      "title": "7 группа · Mn, Tc, Re",
+      "start": 146,
+      "end": 153,
+      "elements": [
+        {
+          "symbol": "Mn",
+          "page": 146,
+          "y": 0.2223
+        },
+        {
+          "symbol": "Tc",
+          "page": 146,
+          "y": 0.7973
+        },
+        {
+          "symbol": "Re",
+          "page": 147,
+          "y": 0.5648
+        }
+      ]
+    },
+    {
+      "title": "Fe, Co, Ni",
+      "start": 154,
+      "end": 163,
+      "elements": [
+        {
+          "symbol": "Fe",
+          "page": 154,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Co",
+          "page": 155,
+          "y": 0.2017
+        },
+        {
+          "symbol": "Ni",
+          "page": 155,
+          "y": 0.7428
+        }
+      ]
+    },
+    {
+      "title": "Платиноиды",
+      "start": 164,
+      "end": 173,
+      "elements": [
+        {
+          "symbol": "Ru",
+          "page": 164,
+          "y": 0.2237
+        },
+        {
+          "symbol": "Rh",
+          "page": 164,
+          "y": 0.6876
+        },
+        {
+          "symbol": "Pd",
+          "page": 165,
+          "y": 0.0858
+        },
+        {
+          "symbol": "Os",
+          "page": 165,
+          "y": 0.4916
+        },
+        {
+          "symbol": "Ir",
+          "page": 165,
+          "y": 0.8008
+        },
+        {
+          "symbol": "Pt",
+          "page": 166,
+          "y": 0.221
+        }
+      ]
+    },
+    {
+      "title": "11 группа · Cu, Ag, Au",
+      "start": 174,
+      "end": 179,
+      "elements": [
+        {
+          "symbol": "Cu",
+          "page": 174,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Ag",
+          "page": 174,
+          "y": 0.4932
+        },
+        {
+          "symbol": "Au",
+          "page": 174,
+          "y": 0.7057
+        }
+      ]
+    },
+    {
+      "title": "12 группа · Zn, Cd, Hg",
+      "start": 180,
+      "end": 185,
+      "elements": [
+        {
+          "symbol": "Zn",
+          "page": 180,
+          "y": 0.2225
+        },
+        {
+          "symbol": "Cd",
+          "page": 180,
+          "y": 0.8023
+        },
+        {
+          "symbol": "Hg",
+          "page": 181,
+          "y": 0.5495
+        }
+      ]
+    },
+    {
+      "title": "Литература",
+      "start": 186,
+      "end": 186,
+      "elements": []
+    },
+    {
+      "title": "Об авторах и издании",
+      "start": 187,
+      "end": 188,
+      "elements": []
+    }
+  ]
+}

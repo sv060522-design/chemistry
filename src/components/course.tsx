@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Atom, BookOpen, Check, CheckCircle2, ChevronRight, Clock3, FlaskConical, Lightbulb, Target, Trophy } from "lucide-react";
 import { useState } from "react";
 import { lessonById, lessons, modules, type Lesson } from "../content/lessons";
-import { chapterAt, bookLessons, lessonReads } from "../content/book";
+import { chapterAt, bookCitation, bookSource, bookLessons, lessonReads } from "../content/book";
 import { archives } from "../content/task-types";
 import { publicExercises as exercises } from "../lib/task-index";
 import { schoolApi, schoolError } from "../lib/school-client";
@@ -65,7 +65,7 @@ export function CourseIndex() {
   const {current} = useProgress();
   return <>
     <PageIntro title="Курс химии" description="Начни с частиц и строения вещества, а затем переходи к формулам, реакциям и олимпиадным методам." icon={BookOpen}/>
-    <Link href="/book" className="panel book-callout"><span className="icon-tile violet"><BookOpen size={22}/></span><span><strong>Неорга · Старых и Мещеряков</strong><small>176 страниц · Оглавление и поиск по элементам</small></span><ChevronRight size={20}/></Link>
+    <Link href="/book" className="panel book-callout"><span className="icon-tile violet"><BookOpen size={22}/></span><span><strong>Химия элементов · Мещеряков и Старых</strong><small>Издание 2021 года · 188 страниц · Поиск по элементам</small></span><ChevronRight size={20}/></Link>
     <nav className="tabs module-tabs" aria-label="Модули курса">{modules.map(module => <a href={`#${module.id}`} key={module.id}>{module.title}</a>)}</nav>
     {modules.map(module => <section className="section" id={module.id} key={module.id}>
       <div className="section-heading"><div><h2>{module.title}</h2><p>{module.subtitle}</p></div></div>
@@ -149,7 +149,7 @@ export function SourcesPage() {
     <div className="panel lesson-body">
       <section><h2>Олимпиадные материалы</h2><p>Карточки архивных задач содержат учебный год и номер первоисточника. Некоторые задания адаптированы для тренировки. Программа 05 — отдельная авторская тетрадь ХимЛаб.</p><Link className="text-link" href="/practice?source=workbook">Упражнения из тетради 05</Link>
       {Object.entries(archives).map(([id,item])=><div className="source-row" key={item.tasks}><strong>{item.area} · {item.year} · {item.grade}</strong><Link href={`/olympiad?archive=${id}`}>Решать на сайте</Link>{item.tasks&&<a href={item.tasks} target="_blank" rel="noreferrer">Задания</a>}</div>)}</section>
-      <section><h2>Неорганическая химия</h2><p>Для углублённых уроков использовано пособие Старых и Мещерякова «Неорга», предоставленное для проекта. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p><Link className="text-link" href="/book">Читать «Неоргу»</Link></section>
+      <section><h2>Неорганическая химия</h2><p>{bookCitation}. 188 с. ISBN 978-5-87140-458-4.</p><p><a className="text-link" href={bookSource} target="_blank" rel="noreferrer">Источник: программа Open Doors, с. 4</a> · <a className="text-link" href="https://od.globaluni.ru/ru/subject/52" target="_blank" rel="noreferrer">Список литературы</a></p><p>Доступ к изданию есть у зарегистрированных учеников. На страницах уроков указаны главы. Объяснения, таблицы и примеры написаны для этой платформы.</p><Link className="text-link" href="/book">Читать «Химию элементов»</Link></section>
       <section><h2>Периодическая система</h2><p>Обозначения и справочные массы основаны на данных <a href="https://iupac.org/what-we-do/periodic-table-of-elements/" rel="noreferrer" target="_blank">IUPAC</a> и <a href="https://ciaaw.org/abridged-atomic-weights.htm" rel="noreferrer" target="_blank">CIAAW</a>. Школьные задачи используют округления, указанные в условиях.</p></section>
     </div></div>;
 }

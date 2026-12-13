@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { bookText, chapterAt, pageCount, type Position } from "../content/book";
+import { bookText, type Book, type Position } from "../content/book";
 
 export type PageText={page:number;text:string};
 export type BookPdf=PDFDocumentProxy;
@@ -38,7 +38,8 @@ export function useTextIndex(pdf:BookPdf|undefined,requested:boolean) {
   return {pages,failed};
 }
 
-function Sheet({pdf,page,visible}:{pdf:BookPdf;page:number;visible:boolean}){
+function Sheet({pdf,page,visible,book}:{pdf:BookPdf;page:number;visible:boolean;book:Book}){
+  const {chapterAt}=book;
   const host=useRef<HTMLDivElement>(null);
   const [error,setError]=useState(false);
   const [retry,setRetry]=useState(0);
@@ -70,7 +71,7 @@ function Sheet({pdf,page,visible}:{pdf:BookPdf;page:number;visible:boolean}){
     });
     observer.observe(node);
     return ()=>{stamp++;observer.disconnect();task?.cancel();node.replaceChildren();};
-  },[pdf,page,visible,retry]);
+  },[pdf,page,visible,retry,chapterAt]);
   return <section className="book-sheet" data-sheet={page} aria-label={`Страница ${page}`}>
     <div className="book-paper" ref={host} data-label={`Страница ${page}`}/>
     {error&&<button className="button outline book-retry" onClick={()=>setRetry(r=>r+1)}>Загрузить страницу ещё раз</button>}
@@ -79,10 +80,11 @@ function Sheet({pdf,page,visible}:{pdf:BookPdf;page:number;visible:boolean}){
 }
 
 type StackProps={
-  pdf:BookPdf;target:Position;zoom:number;
+  pdf:BookPdf;target:Position;zoom:number;book:Book;
   current:number;remember:(pos:Position)=>void;
 };
-export function PageStack({pdf,target,zoom,current,remember}:StackProps) {
+export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
+  const {chapterAt,pageCount}=book;
   const container=useRef<HTMLDivElement>(null);
   const chapter=chapterAt(target.page);
   const first=target.all?1:chapter.start;
@@ -125,7 +127,7 @@ export function PageStack({pdf,target,zoom,current,remember}:StackProps) {
   return <div ref={container} className="book-viewport" tabIndex={0} role="region" aria-label="Страницы книги" onScroll={track}>
     <div className="book-stack" ref={stack} style={{width:zoom?`max(100%, ${Math.round(794*zoom)}px)`:"100%"}}>
       {Array.from({length:last-first+1},(_,i)=>first+i).map(page=>
-        <Sheet key={page} pdf={pdf} page={page} visible={Math.abs(current-page)<=2}/>)}
+        <Sheet key={page} book={book} pdf={pdf} page={page} visible={Math.abs(current-page)<=2}/>)}
     </div>
   </div>;
 }

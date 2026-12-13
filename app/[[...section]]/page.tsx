@@ -12,7 +12,7 @@ import { toolCatalog } from "../../src/components/ui";
 import { lessons, lessonById } from "../../src/content/lessons";
 
 type Props = {params:Promise<{section?:string[]}>};
-const pages:Record<string,string>={book:"Неорга · Старых и Мещеряков",accounts:"Мои кабинеты",course:"Курс химии",practice:"Задачи по химии",olympiad:"Олимпиадная подготовка",lab:"Лаборатория",profile:"Мой прогресс",work:"Ученический кабинет",teacher:"Преподавательский кабинет",sources:"Источники"};
+const pages:Record<string,string>={book:"Химия элементов · Мещеряков и Старых",accounts:"Мои кабинеты",course:"Курс химии",practice:"Задачи по химии",olympiad:"Олимпиадная подготовка",lab:"Лаборатория",profile:"Мой прогресс",work:"Ученический кабинет",teacher:"Преподавательский кабинет",sources:"Источники"};
 
 export function generateStaticParams() {
   return [{section:[]},...Object.keys(pages).map(part=>({section:[part]})),

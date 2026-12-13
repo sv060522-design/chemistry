@@ -1,46 +1,64 @@
-import index from "./book-index.json";
+import originalIndex from "./book-index.json";
+import publishedIndex from "./book-2021-index.json";
 import { elementBySymbol } from "./elements";
 
-export const bookDigest=index.digest;
-export const pageCount=index.pages;
-export const chapters=index.sections.map(section=>({...section,id:`neorga-${section.start}`}));
-export type Chapter=typeof chapters[number];
-export const chapterIds=new Set(chapters.map(c=>c.id));
-export const chapterAt=(page:number)=>chapters.find(c=>c.start<=page&&page<=c.end)!;
-export const elementEntries=chapters.flatMap(chapter=>chapter.elements.map(entry=>{
-  const element=elementBySymbol.get(entry.symbol)!;
-  return {...entry,chapter,name:element.name,number:element.number};
-})).sort((a,b)=>a.number-b.number);
-export const bookElements=new Map(elementEntries.map(entry=>[entry.symbol,entry]));
-export const bookLessons:Record<string,number[]>={
-  classes:[13,25],redox:[153,159],"s-elements":[8,13],"carbon-silicon":[32,38],
-  nitrogen:[45],transition:[144,153],"sulfur-oxygen":[69,72],halogens:[83],
-  "noble-gases":[90],aluminium:[25],phosphorus:[56],
-};
-export const bookRead=(ids:string[])=>chapters.filter(c=>ids.includes(c.id));
-export const lessonReads=(ids:string[])=>ids.filter(id=>!chapterIds.has(id));
+export const bookCitation="Н. В. Мещеряков, С. А. Старых. Справочник олимпиадника. Химия элементов. М.: Луч, 2021";
+export const bookSource="https://od.globaluni.ru/attachment/6865/download#page=4";
+export type Position={page:number;all:boolean;symbol?:string;y?:number};
+export type Edition="2017"|"2021";
 export function bookText(text:string) {
   return text.toLowerCase().replaceAll("ё","е").replaceAll("йод","иод").replaceAll("ѐ","е")
     .replace(/[₀-₉]/g,n=>String("₀₁₂₃₄₅₆₇₈₉".indexOf(n))).replace(/\s+/g," ").trim();
 }
-export function findElements(text:string){
-  const q=bookText(text);
-  return elementEntries.filter(item=>!q || item.symbol.toLowerCase()===q || bookText(item.name).includes(q) || String(item.number)===q);
+
+function makeBook(edition:Edition,index:typeof originalIndex){
+  const legacy=edition==="2017";
+  const pageCount=index.pages;
+  // Never reuse a previous edition's lesson IDs for unrelated page numbers.
+  const chapters=index.sections.map(section=>({...section,edition,
+    id:(legacy?"neorga-":"neorga-2021-")+section.start,
+    href:`/book?page=${section.start}${legacy?"&edition=2017":""}`,
+  }));
+  const chapterAt=(page:number)=>chapters.find(c=>c.start<=page&&page<=c.end)!;
+  const elementEntries=chapters.flatMap(chapter=>chapter.elements.map(entry=>{
+    const element=elementBySymbol.get(entry.symbol)!;
+    return {...entry,chapter,name:element.name,number:element.number};
+  })).sort((a,b)=>a.number-b.number);
+  const bookElements=new Map(elementEntries.map(entry=>[entry.symbol,entry]));
+  function findElements(text:string){
+    const q=bookText(text);
+    return elementEntries.filter(item=>!q || item.symbol.toLowerCase()===q || bookText(item.name).includes(q) || String(item.number)===q);
+  }
+  function getPosition(params:URLSearchParams,previous?:Position):Position{
+    const symbol=params.get("element")??"";
+    const entry=bookElements.get(symbol);
+    const page=Number(params.get("page"));
+    const all=params.get("all")==="1";
+    if(entry)return {page:entry.page,symbol,all,y:entry.y};
+    if(Number.isInteger(page)&&page>=1&&page<=pageCount)return {page,all};
+    if(!params.has("page")&&!params.has("element")&&!params.has("all")&&previous&&
+       Number.isInteger(previous.page)&&previous.page>=1&&previous.page<=pageCount)
+      return {page:previous.page,all:previous.all===true,y:Number.isFinite(previous.y)?Math.min(1,Math.max(0,Number(previous.y))):0};
+    return {page:1,all};
+  }
+  function positionUrl(pos:Position){
+    const dest=pos.symbol?`element=${encodeURIComponent(pos.symbol)}`:`page=${pos.page}`;
+    return `/book?${dest}${pos.all?"&all=1":""}${legacy?"&edition=2017":""}`;
+  }
+  return {edition,legacy,digest:index.digest,pageCount,chapters,chapterAt,elementEntries,bookElements,findElements,getPosition,positionUrl};
 }
 
-export type Position={page:number;all:boolean;symbol?:string;y?:number};
-export function getPosition(params:URLSearchParams,previous?:Position):Position{
-  const symbol=params.get("element")??"";
-  const entry=bookElements.get(symbol);
-  const page=Number(params.get("page"));
-  const all=params.get("all")==="1";
-  if(entry)return {page:entry.page,symbol,all,y:entry.y};
-  if(Number.isInteger(page)&&page>=1&&page<=pageCount)return {page,all};
-  if(!params.size&&previous && Number.isInteger(previous.page)&&previous.page>=1&&previous.page<=pageCount)
-    return {page:previous.page,all:previous.all===true,y:Number.isFinite(previous.y)?Math.min(1,Math.max(0,Number(previous.y))):0};
-  return {page:1,all};
-}
-export function positionUrl(pos:Position){
-  const dest=pos.symbol?`element=${encodeURIComponent(pos.symbol)}`:`page=${pos.page}`;
-  return `/book?${dest}${pos.all?"&all=1":""}`;
-}
+export const legacyBook=makeBook("2017",originalIndex);
+export const studentBook=makeBook("2021",publishedIndex);
+export type Book=typeof studentBook;
+export type Chapter=Book["chapters"][number];
+export const {chapterAt,bookElements}=studentBook;
+const allChapters=[...studentBook.chapters,...legacyBook.chapters];
+export const chapterIds=new Set(allChapters.map(c=>c.id));
+export const bookRead=(ids:string[])=>allChapters.filter(c=>ids.includes(c.id));
+export const lessonReads=(ids:string[])=>ids.filter(id=>!chapterIds.has(id));
+export const bookLessons:Record<string,number[]>={
+  classes:[16,28],redox:[174,180],"s-elements":[10,16],"carbon-silicon":[36,42],
+  nitrogen:[49],transition:[154,174],"sulfur-oxygen":[72,75],halogens:[85],
+  "noble-gases":[94],aluminium:[28],phosphorus:[58],
+};

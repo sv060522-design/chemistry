@@ -93,3 +93,12 @@
 .book-saved button{font-size:.77rem}
 .book-access .check-label{align-items:flex-start;text-align:left;gap:8px;font-size:.81rem}
 .book-access .check-label input{flex-shrink:0}
+
+.book-edition{flex:1;min-width:0}
+.book-edition .text-link{font-size:.77rem;line-height:1.35;margin-top:3px}
+.book-heading .book-mode{flex-shrink:0}
+@media(max-width:780px){
+  .book-edition{flex-basis:calc(100% - 65px)}
+  .book-edition h1{font-size:1.35rem}
+  .book-edition .text-link{font-size:.73rem}
+}
