@@ -101,7 +101,7 @@
 
 /* The same canvas stack fills a single scroll surface in both native and CSS mode. */
 .reader-immersive{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#e9edf4;overflow:hidden;width:100%;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.reader-immersive .book-viewport{flex:1;min-height:0;height:auto;padding:0;overscroll-behavior:contain}
+.reader-immersive .book-viewport{flex:1;min-height:0;height:auto;padding:0;overscroll-behavior:contain;container-type:size}
 .reader-immersive .book-viewport:focus-visible{outline-offset:-3px}
 .reader-immersive .reader-tools{flex:none;flex-wrap:nowrap;border-top:0;background:white;gap:10px}
 .reader-chapter{min-width:0;flex:1;color:var(--violet)}
@@ -109,17 +109,21 @@
 .reader-immersive .reader-tools select,.reader-immersive .reader-tools input,.reader-immersive .reader-tools button{min-height:42px}
 .reader-immersive .reader-tools .icon-button{min-width:42px}
 .reader-immersive .reader-tools input{font-size:1rem}
+.reader-magnifier{display:flex;align-items:center;gap:1px;flex-shrink:0;border:1px solid var(--line);border-radius:11px;background:#f8f9fc;padding-inline:1px}
+.reader-magnifier .reader-scale{border:0;background:transparent;color:var(--ink);font-weight:850;font-variant-numeric:tabular-nums;padding-inline:3px;min-width:42px}
+.reader-magnifier button:hover:not(:disabled){background:var(--violet-light);border-radius:8px}
 @media(max-width:680px){
   .reader-immersive .reader-tools{display:grid;grid-template-columns:1fr auto;grid-template-areas:"chapter close" "page zoom";gap:4px;padding:5px 8px}
   .reader-chapter{grid-area:chapter}
   .reader-chapter svg{display:none}
   .reader-close{grid-area:close}
   .reader-immersive form{grid-area:page;justify-content:space-between}
-  .reader-immersive .reader-zoom{grid-area:zoom}
+  .reader-immersive .reader-magnifier{grid-area:zoom;justify-self:end}
 }
 @media(max-width:360px){
   .reader-immersive .reader-tools{padding-inline:3px}
   .reader-immersive .reader-tools .icon-button{min-width:34px}
+  .reader-immersive .reader-magnifier .icon-button{min-width:28px;padding-inline:2px}
   .reader-immersive .reader-tools input{width:42px;margin-right:2px}
   .reader-immersive .reader-tools select{padding-inline:4px 16px}
   .reader-close{padding-inline:6px}

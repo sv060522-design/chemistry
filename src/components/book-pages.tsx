@@ -81,9 +81,9 @@ function Sheet({pdf,page,visible,book}:{pdf:BookPdf;page:number;visible:boolean;
 
 type StackProps={
   pdf:BookPdf;target:Position;zoom:number;book:Book;
-  current:number;remember:(pos:Position)=>void;
+  current:number;remember:(pos:Position)=>void;fullZoom?:number;
 };
-export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
+export function PageStack({pdf,target,zoom,fullZoom,current,remember,book}:StackProps) {
   const {chapterAt,pageCount}=book;
   const container=useRef<HTMLDivElement>(null);
   const chapter=chapterAt(target.page);
@@ -116,7 +116,7 @@ export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
     observer.observe(stack.current!);
     observer.observe(container.current!);
     return ()=>observer.disconnect();
-  },[first,last,zoom]);
+  },[first,last,zoom,fullZoom]);
   function track(){
     const node=container.current, inner=stack.current;
     if(!node||!inner)return;
@@ -147,7 +147,9 @@ export function PageStack({pdf,target,zoom,current,remember,book}:StackProps) {
     remember(latest.current);
   }
   return <div ref={container} className="book-viewport" tabIndex={0} role="region" aria-label="Страницы книги" onScroll={track}>
-    <div className="book-stack" ref={stack} style={{width:zoom?`max(100%, ${Math.round(794*zoom)}px)`:"100%"}}>
+    <div className="book-stack" ref={stack} style={{width:fullZoom!==undefined
+      ?`calc(min(100cqw, max(90px, (100cqh - 38px) * 0.707)) * ${fullZoom/100})`
+      :zoom?`max(100%, ${Math.round(794*zoom)}px)`:"100%",marginInline:fullZoom!==undefined?"auto":undefined}}>
       {Array.from({length:last-first+1},(_,i)=>first+i).map(page=>
         <Sheet key={page} book={book} pdf={pdf} page={page} visible={Math.abs(current-page)<=2}/>)}
     </div>

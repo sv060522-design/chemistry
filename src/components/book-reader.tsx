@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Maximize, List, Search, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, ChevronsUpDown, Maximize, List, Minus, Plus, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   bookText, bookCitation, legacyCitation, bookSource, legacyBook, studentBook, type Book, type Position,
@@ -14,6 +14,7 @@ import { openPdf, PageStack, useTextIndex, type BookPdf } from "./book-pages";
 import { useBookFullscreen } from "./book-fullscreen";
 
 const range=(start:number,end:number)=>start===end?`с. ${start}`:`с. ${start}–${end}`;
+const minimumReaderZoom=50, maximumReaderZoom=220, readerZoomStep=10;
 function previousPosition(storage:string){
   try{return JSON.parse(localStorage.getItem(storage)??"null") as Position|null;}
   catch{return null;}
@@ -46,6 +47,7 @@ function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:
   const [target,setTarget]=useState(()=>getPosition(new URLSearchParams(initialQuery),previousPosition(storage)??undefined));
   const [page,setPage]=useState(target.page);
   const [zoom,setZoom]=useState(0);
+  const [fullZoom,setFullZoom]=useState(100);
   const [menu,setMenu]=useState(false);
   const [pdf,setPdf]=useState<BookPdf>();
   const [message,setMessage]=useState("");
@@ -233,12 +235,19 @@ function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:
               <span>из {pageCount}</span>
               <button type="button" className="icon-button" disabled={page===pageCount} aria-label="Следующая страница" onClick={()=>byPage(page+1)}><ChevronRight size={18}/></button>
             </form>
-            <select className="reader-zoom" aria-label="Масштаб" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>
+            {full.expanded?<div className="reader-magnifier" role="group" aria-label="Масштаб на весь экран">
+              <button type="button" className="icon-button" aria-label="Уменьшить масштаб"
+                disabled={fullZoom<=minimumReaderZoom} onClick={()=>setFullZoom(v=>Math.max(minimumReaderZoom,v-readerZoomStep))}><Minus size={17}/></button>
+              <button type="button" className="reader-scale" aria-label={`Вписать страницу · текущий масштаб ${fullZoom}%`}
+                title="Вписать страницу" onClick={()=>setFullZoom(100)}>{fullZoom}%</button>
+              <button type="button" className="icon-button" aria-label="Увеличить масштаб"
+                disabled={fullZoom>=maximumReaderZoom} onClick={()=>setFullZoom(v=>Math.min(maximumReaderZoom,v+readerZoomStep))}><Plus size={17}/></button>
+            </div>:<select className="reader-zoom" aria-label="Масштаб" value={zoom} onChange={e=>setZoom(Number(e.target.value))}>
               <option value="0">По ширине</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option>
-            </select>
+            </select>}
             {full.expanded&&<button ref={full.closer} className="reader-close" aria-keyshortcuts="Escape" onClick={full.close}><X size={18}/>Закрыть</button>}
           </div>
-          <PageStack book={book} pdf={pdf} target={target} current={page} zoom={zoom} remember={remember}/>
+          <PageStack book={book} pdf={pdf} target={target} current={page} zoom={zoom} fullZoom={full.expanded?fullZoom:undefined} remember={remember}/>
         </div>
         </div>
         <footer className="book-footer">
