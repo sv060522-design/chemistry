@@ -17,7 +17,8 @@ test("municipal originals have distinct stable written submissions and no publis
     assert.equal(task.source?.region,key);
     assert.equal(task.writtenOnly,true);
     assert.ok(task.title.length<=100 && id.length<=64);
-    assert.match(paper.tasks,/^https:\/\/(vos\.olimpiada\.ru|reg\.storage\.yandexcloud\.net)\/.*\/tasks?[-_][\w-]+\.pdf$/);
+    if(paper.area==="Свердловская область")assert.match(paper.tasks,/^https:\/\/zsfond\.ru\/wp-content\/uploads\/202[45]\/12\/[\w-]+\.pdf$/);
+    else assert.match(paper.tasks,/^https:\/\/(vos\.olimpiada\.ru|reg\.storage\.yandexcloud\.net)\/.*\/tasks?[-_][\w-]+\.pdf$/);
     const request=new Request("http://localhost/api/practice",{method:"POST",
       body:JSON.stringify({attempts:[{id:crypto.randomUUID(),exercise:id,answers:[]}]})});
     assert.equal((await grade(request)).status,404);

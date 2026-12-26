@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ExternalLink, FileText } from "lucide-react";
-import { archives, archiveKeys, paperId, type ArchiveKey } from "../content/archives";
+import { archives, archiveAreas, archiveKeys, paperId, type ArchiveKey } from "../content/archives";
 import { publicExerciseById } from "../lib/task-index";
 
 export function ArchivePicker({region}:{region:string}) {
@@ -11,7 +11,7 @@ export function ArchivePicker({region}:{region:string}) {
   const paper=active&&archives[active];
   return <section className="panel paper-picker">
     <nav aria-label="Архивные комплекты">
-      {["Москва","Московская область"].map(area=><div key={area} className="paper-years">
+      {archiveAreas.map(area=><div key={area} className="paper-years">
         <strong>{area}</strong>
         <div className="tabs">{archiveKeys.filter(key=>archives[key].area===area).map(key=>{
           const {year,grade}=archives[key];

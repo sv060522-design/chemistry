@@ -1,6 +1,6 @@
 // Stable keys are used in saved links, attempts, teacher assignments and private reviews.
 type Paper = {
-  area:"Москва"|"Московская область";
+  area:"Москва"|"Московская область"|"Свердловская область";
   year:string;
   grade:"8 класс"|"7–8 классы";
   tasks:string;
@@ -13,9 +13,16 @@ type Paper = {
 
 const city = "https://vos.olimpiada.ru/upload/files/Arhive_tasks";
 const region = "https://reg.storage.yandexcloud.net/public/olymp_tasks";
+const sverdlovsk = "https://zsfond.ru/wp-content/uploads";
 const bestFive = "По правилам этого тура в зачёт идут пять лучших решений из шести.";
 
 export const archives = {
+  moscow26:{
+    area:"Москва", year:"2026/27", grade:"8 класс", pages:9, scope:"12 задач",
+    tasks:`${city}/2026-27/mun/chem/tasks-chem-7-8-mun-msk-26-27.pdf`,
+    topic:"gases", overview:"Свойства газов, изотопы, расчёты объёма, сплав Вуда и лабораторные приборы.",
+    note:"Титульная страница указывает 8 класс. Для задач с несколькими наборами данных подпиши номер набора.",
+  },
   moscow:{
     area:"Москва", year:"2025/26", grade:"7–8 классы", pages:7, scope:"12 задач",
     tasks:`${city}/2025-26/mun/chem/tasks-chem-7-8-mun-msk-25-26.pdf`,
@@ -93,8 +100,19 @@ export const archives = {
     topic:"formulas", overview:"Сравнение оксидов, бинарные соединения, чашки весов, электронные слои и состав смеси газов.",
     note:"В № 8-1 прими нормальные условия. В № 8-4(3) проверь согласованность двух сравнений. В № 8-5 данные об объёме и плотности противоречат друг другу. Для тренировки используй уменьшение объёма на 15% и объясни расхождение.",
   },
+  sverdlovsk25:{
+    area:"Свердловская область", year:"2025/26", grade:"7–8 классы", pages:9, scope:"5 задач",
+    tasks:`${sverdlovsk}/2025/12/himiya_me_vsosh_zadaniya_7-8-klass.pdf`,
+    topic:"stoich", overview:"Химические ребусы, признаки реакций, стехиометрия, растворы и расшифровка уравнений.",
+  },
+  sverdlovsk24:{
+    area:"Свердловская область", year:"2024/25", grade:"7–8 классы", pages:9, scope:"5 задач",
+    tasks:`${sverdlovsk}/2024/12/zadaniya-7-8-klass-2.pdf`,
+    topic:"crystal-hydrates", overview:"Кроссворд, изотопы, схема получения кислоты, свойства элементов и анализ кристаллогидрата.",
+  },
 } satisfies Record<string,Paper>;
 
 export type ArchiveKey = keyof typeof archives;
 export const archiveKeys = Object.keys(archives) as ArchiveKey[];
+export const archiveAreas = [...new Set(archiveKeys.map(key=>archives[key].area))];
 export const paperId = (key:ArchiveKey) => `paper-${key}`;

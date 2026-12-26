@@ -7,7 +7,7 @@ import { legacyBook, studentBook } from "../../../src/content/book";
 export const runtime="nodejs";
 export const maxDuration=30;
 
-const error=(status:number)=>Response.json({error:status===403?"Войдите в ученический кабинет с доступом к этому изданию.":"Не удалось открыть книгу."},{status,headers:privateHeaders});
+const error=(status:number)=>Response.json({error:status===403?"Войдите в учебный кабинет с доступом к этому изданию.":"Не удалось открыть книгу."},{status,headers:privateHeaders});
 
 export async function POST(request:Request){
   if(!acceptsOrigin(request))return error(403);

@@ -16,7 +16,7 @@ import { PageIntro } from "./ui";
 
 function ReviewSteps({steps}:{steps:string[]}) {
   return <ol>{steps.map((step,index)=>{
-    const official=/^https:\/\/(?:vos\.olimpiada\.ru\/upload\/files\/Arhive_tasks|reg\.storage\.yandexcloud\.net\/public\/olymp_tasks)\/[\w/-]+\.pdf$/.test(step);
+    const official=/^https:\/\/(?:vos\.olimpiada\.ru\/upload\/files\/Arhive_tasks|reg\.storage\.yandexcloud\.net\/public\/olymp_tasks|zsfond\.ru\/wp-content\/uploads)\/[\w/-]+\.pdf$/.test(step);
     return <li key={index}>{official?<a className="text-link" href={step} target="_blank" rel="noreferrer">Официальные ответы и критерии (PDF)</a>:step}</li>;
   })}</ol>;
 }

@@ -21,10 +21,10 @@ function previousPosition(storage:string){
 }
 
 export function BookPage(){
-  const {ready,current,role}=useProgress();
+  const {ready,current,role,teacherKey}=useProgress();
   const params=useSearchParams();
   const book=params.get("edition")==="2017"?legacyBook:studentBook;
-  const access=role==="student"?current.studentKey:undefined;
+  const access=role==="teacher"?teacherKey:current.studentKey;
   const [identity,setIdentity]=useState<{access:string;scope:string}>();
   useEffect(()=>{
     if(!access)return;
@@ -42,7 +42,8 @@ export function BookPage(){
 
 function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:string;storage:string;book:Book}){
   const {bookElements,chapterAt,chapters,elementEntries,findElements,getPosition,pageCount,positionUrl}=book;
-  const {current,change}=useProgress();
+  const {current,role,change}=useProgress();
+  const teacher=role==="teacher";
   const full=useBookFullscreen();
   const [target,setTarget]=useState(()=>getPosition(new URLSearchParams(initialQuery),previousPosition(storage)??undefined));
   const [page,setPage]=useState(target.page);
@@ -71,11 +72,10 @@ function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
-      // Neither edition may be opened from a stale local copy or a teacher profile.
       if(!access)return;
       const res=await fetch("/api/book",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({key:access,edition:book.edition}),cache:"no-store",signal:controller.signal});
-      if(res.status===403)throw new Error("Проверь, что используешь действующий ключ ученика.");
+      if(res.status===403)throw new Error("Этот кабинет не имеет доступа к изданию.");
       if(!res.ok)throw new Error("Не удалось получить книгу из кабинета. Проверь соединение и попробуй ещё раз.");
       const bytes=await verifyBook(await res.arrayBuffer(),book.digest);
       if(controller.signal.aborted)return;
@@ -130,7 +130,7 @@ function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:
     const next=(ids:string[])=>done?ids.filter(id=>id!==chapter.id):[...new Set([...ids,chapter.id])];
     try{
       if(!access)return;
-      await schoolApi("student",{action:"lesson",key:access,lesson:chapter.id,read:!done});
+      if(!teacher)await schoolApi("student",{action:"lesson",key:access,lesson:chapter.id,read:!done});
       change(progress=>({...progress,read:next(progress.read)}));
     }catch(error){setMarkError(schoolError(error));}finally{setSaving(false);}
   }
@@ -138,12 +138,12 @@ function Reader({access,initialQuery,storage,book}:{access?:string;initialQuery:
   if(!pdf)return loading?<p className="book-access" role="status">Открываем страницы…</p>:
     <div className="panel book-access">
       <BookOpen size={32}/>
-      <h1>{access?"Не удалось открыть издание":"Книга для зарегистрированных учеников"}</h1>
-      <p role="status">{message || "Войди с ученическим ключом, затем выбери в меню «Книга · Неорга». Загружать PDF с устройства не нужно."}</p>
+      <h1>{access?"Не удалось открыть издание":"Книга в учебном кабинете"}</h1>
+      <p role="status">{message || "Войди в кабинет с доступом к книге. Она откроется прямо на сайте."}</p>
       <div className="actions">
         {access&&<button className="button primary" onClick={()=>location.reload()}>Попробовать ещё раз</button>}
         {access&&<Link className="text-link" href={book.legacy?"/book":"/book?edition=2017"}>Открыть другую редакцию</Link>}
-        <Link className={access?"text-link":"button primary"} href="/work">Войти в кабинет ученика</Link>
+        <Link className={access?"text-link":"button primary"} href={teacher?"/teacher":"/work"}>{teacher?"Войти в кабинет преподавателя":"Войти в кабинет ученика"}</Link>
       </div>
     </div>;
   const matchingElements=findElements(q);

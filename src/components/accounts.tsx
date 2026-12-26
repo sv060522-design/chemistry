@@ -200,6 +200,7 @@ function TeacherWorkspace({secret,created,store}:{secret:string;created:boolean;
       <section className="panel form-panel teacher-key"><div className="section-heading"><div><h2>Доступ к кабинету</h2><p>Храни ключ отдельно от ссылок на варианты.</p></div><div className="actions"><button className="button outline" onClick={()=>setVisible(!visible)}>{visible?"Скрыть ключ":"Показать ключ"}</button><button className="button outline" onClick={()=>{store("");}}>Сменить ключ или выйти</button></div></div>
         {visible&&<label>Секретный ключ<input readOnly value={secret} onFocus={event=>event.target.select()}/></label>}
       </section>
+      <div className="actions"><Link className="button outline" href="/book"><BookOpen size={18}/>Открыть «Неоргу»</Link></div>
       <TeacherStudents key={secret} secret={secret} students={students} onChange={addToRoster} onRemoved={removeFromRoster} pending={rosterPending} loadError={rosterError} reload={()=>void reloadRoster()} onAssign={id=>{setStudentId(id);document.getElementById("new-assignment")?.scrollIntoView();}}/>
       <TeacherWrittenWork key={secret} secret={secret} refreshVersion={reviewRefresh}/>
       <div className="lab-columns profile-columns section" id="new-assignment">
