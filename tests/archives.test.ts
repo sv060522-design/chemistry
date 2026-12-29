@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { archives, archiveKeys, paperId } from "../src/content/archives";
-import { municipalPractice } from "../src/content/municipal-papers";
+import { municipalPractice, recentMunicipalPractice } from "../src/content/municipal-papers";
 import { exerciseById } from "../src/content/tasks";
 import { publicExerciseById } from "../src/lib/task-index";
 import { checkAnswer } from "../src/lib/answers";
@@ -36,11 +36,12 @@ test("every additional municipal paper has two independently graded practice pro
   for(const region of ["moscow19","moscow20","moscow21","moscow22","moscow24","region19","region20","region21","region22","region23"]){
     const tasks=municipalPractice.filter(task=>task.source?.region===region);
     assert.ok(tasks.length>=2,region);
-    for(const task of tasks){
-      const citation=task.source!;
-      assert.ok(citation.page && citation.page>0 && citation.page<=archives[citation.region].pages);
-      assert.ok(!task.writtenOnly && task.fields.length>0);
-    }
+  }
+  for(const task of [...municipalPractice,...recentMunicipalPractice]){
+    const citation=task.source!;
+    assert.ok(citation.page && citation.page>0 && citation.page<=archives[citation.region].pages,task.id);
+    assert.deepEqual(publicExerciseById.get(task.id)?.source,citation,task.id);
+    assert.ok(!task.writtenOnly && task.fields.length>0,task.id);
   }
 });
 
@@ -79,4 +80,16 @@ test("quantitative archive adaptations match mass, composition and temperature c
   expectValue("mo21-gypsum",1,Math.round((136/(1-0.0621)/(1-0.157)-136)/18));
   expectValue("mo20-halide",0,(3*127-4*48)/7);
   expectValue("mo19-oxides",1,0.224*32/22.4,"г");
+
+  const venusMass=(965*44+35*28)/1000;
+  expectValue("msk26-venus-atmosphere",0,venusMass,"г/моль");
+  expectValue("msk26-venus-atmosphere",1,Math.round(100*venusMass/28)/100);
+  expectValue("msk26-xenon-balance",0,Math.round(100*(2*8.8/169)/(5/12))/100);
+  expectValue("msk26-xenon-balance",2,Math.round((8.8/169)*8.314*298));
+  const sulfurDioxide=115.2/(32+2*16);
+  expectValue("sv25-sulfur-dioxide-amount",1,sulfurDioxide*22.4,"л");
+  expectValue("sv25-sulfur-dioxide-amount",2,sulfurDioxide*6.02);
+  expectValue("msk24-ancient-air",2,100*(29-28)/(44-28),"%");
+  expectValue("msk24-helium-mass-scale",3,100*32/44,"%");
+  expectValue("msk24-partial-phosphate",0,(12/56)/(7/98));
 });
